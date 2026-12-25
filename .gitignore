@@ -15,3 +15,6 @@
 *.bak
 .DS_Store
 Thumbs.db
+
+# Server database and keys
+server_data/

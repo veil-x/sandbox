@@ -1,7 +1,20 @@
-@echo off
-rem Put the full path of your Godot 4.8 program between the quotes.
-rem Use the file ending in _console.exe so you can read the server's messages.
-set GODOT="C:\Godot\Godot_v4.8-stable_win64_console.exe"
+ @echo off
+title Novaria Dedicated Server
 
-%GODOT% --headless --path "%~dp0." -- --server --data="%~dp0server_data"
+rem Godot executable
+set "GODOT=G:\Sandbox\sandbox\Novaria Sandbox MMO.console.exe"
+
+rem Switch to the Novaria project directory
+cd /d "%~dp0"
+
+echo =====================================
+echo       NOVARIA DEDICATED SERVER
+echo =====================================
+echo.
+
+rem Start server
+"%GODOT%" --headless -- --server --data="%~dp0server_data"
+
+echo.
+echo Server stopped.
 pause

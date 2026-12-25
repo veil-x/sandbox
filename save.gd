@@ -39,6 +39,7 @@ var skills = {}           # skill id -> rank
 var kit = 0               # which set of test items you have received
 var world                 # filled in by world.gd once the world is built
 var dirty = false         # true when something is not saved yet
+var online_world = {}     # filled while you are in a world owned by a server
 
 func _ready():
 	load_player()
@@ -187,10 +188,13 @@ func leave_world():
 	if dirty:
 		return false
 	world = null
+	online_world = {}
 	return true
 
 # Erases the current world so a new one is generated (staff "reset")
 func delete_world():
+	if not online_world.is_empty():
+		return false
 	save_now()
 	if dirty:
 		return false
@@ -242,6 +246,8 @@ func load_player():
 
 # Returns {} when there is no saved world yet
 func load_world():
+	if not online_world.is_empty():
+		return online_world
 	return read_file(world_file())
 
 func save_if_changed():
@@ -255,7 +261,7 @@ func save_now():
 		"gems": gems, "inventory": inventory, "hotbar": hotbar, "locked": locked,
 		"equipped": equipped, "xp": xp, "skills": skills, "kit": kit})
 	# no world to write on the main screen
-	var world_saved = world == null or write_file(world_file(), world.world_data())
+	var world_saved = world == null or not online_world.is_empty() or write_file(world_file(), world.world_data())
 	dirty = not (player_saved and world_saved)
 
 # Writes a temporary file first, so a crash can't destroy the old save

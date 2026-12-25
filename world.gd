@@ -5,6 +5,7 @@ const Skills = preload("res://skills.gd")
 const Blocks = preload("res://block_db.gd")
 const Balance = preload("res://balance.gd")
 const Effects = preload("res://effects.gd")
+const WorldGen = preload("res://world_gen.gd")
 
 const TILE = 32
 const WIDTH = 100
@@ -114,55 +115,14 @@ func place(layer, x, y, block):
 	layer.set_cell(Vector2i(x, y), BLOCKS.find(block), Vector2i.ZERO)
 
 func generate_world():
-	var noise = FastNoiseLite.new()   # smooth randomness, makes clumps
-	noise.seed = randi()
-	noise.frequency = 0.12
+	load_world(WorldGen.generate())
 
-	for x in WIDTH:
-		place(ground, x, SURFACE, "dirt")
-		var stone_top = 44 + int(noise.get_noise_2d(x, 200) * 6)
-		for y in range(SURFACE + 1, HEIGHT - 2):
-			place(background, x, y, "dirt_background")
-			if y >= LAVA_TOP and noise.get_noise_2d(x, y) > 0.1:
-				place(ground, x, y, "lava")
-			elif y >= stone_top:
-				place(ground, x, y, "stone")
-			else:
-				place(ground, x, y, "dirt")
-		place(ground, x, HEIGHT - 2, "bedrock")
-		place(ground, x, HEIGHT - 1, "bedrock")
-
-	make_ponds()
-
-	# trees and flowers (you can walk past them)
-	var x = 3
-	while x < WIDTH - 3:
-		if abs(x - door_cell.x) <= 3:
-			pass    # keep the spawn door clear
-		elif is_empty(ground, Vector2i(x, SURFACE)):
-			pass    # a pond
-		elif randf() < 0.5:
-			make_tree(x)
-		else:
-			place(decoration, x, SURFACE - 1, "flower")
-		x += randi_range(6, 9)
-	# grass plants in some of the free spots
-	for gx in WIDTH:
-		if is_empty(decoration, Vector2i(gx, SURFACE - 1)) and not is_empty(ground, Vector2i(gx, SURFACE)) and gx != door_cell.x and randf() < 0.35:
-			place(decoration, gx, SURFACE - 1, "grass")
-	place(decoration, door_cell.x, door_cell.y, "door")
-	update_all_shapes()
-
-# Two ponds, one on each side of the door, with stepped sides so you can climb out
-func make_ponds():
-	for left in [randi_range(8, door_cell.x - 18), randi_range(door_cell.x + 10, WIDTH - 18)]:
-		var width = randi_range(5, 8)
-		var depth = 2 if width < 6 else randi_range(2, 3)
-		for row in depth:
-			for x in range(left + row, left + width - row):
-				ground.erase_cell(Vector2i(x, SURFACE + row))
-				place(background, x, SURFACE + row, "dirt_background")
-				place(decoration, x, SURFACE + row, "water")
+# Online worlds are look-only until block changes are shared
+func view_only():
+	if Save.online_world.is_empty():
+		return false
+	hud.toast("Online worlds are look-only for now")
+	return true
 
 func water_at(cell):
 	var block = block_at(decoration, cell)
@@ -177,15 +137,6 @@ func update_all_shapes():
 	for layer in [ground, decoration, background]:
 		for cell in layer.get_used_cells():
 			update_shape(layer, cell)
-
-func make_tree(x):
-	for y in range(SURFACE - 3, SURFACE):
-		place(decoration, x, y, "tree_trunk")
-	# canopy rows from top to bottom: 3, 5, 5, 3 blocks wide
-	var widths = [1, 2, 2, 1]
-	for row in 4:
-		for dx in range(-widths[row], widths[row] + 1):
-			place(decoration, x + dx, SURFACE - 7 + row, "leaves")
 
 # Draws 16 versions of a block, one for each mix of connected sides
 # (1 = up, 2 = down, 4 = left, 8 = right)
@@ -443,6 +394,8 @@ func punch_while_fishing():
 func use_selected(point):
 	if $Player.is_dead or fishing.busy():
 		return
+	if view_only():
+		return
 	var item = hud.selected_item()
 	var cell = ground.local_to_map(point)
 	if Items.is_bait(item):
@@ -560,6 +513,8 @@ func punch_facing():
 
 # Finds the front-most block where you clicked
 func punch(point):
+	if view_only():
+		return
 	var cell = ground.local_to_map(point)
 	if not in_reach(cell):
 		return
@@ -705,6 +660,8 @@ func spawn_drop(item, cell, amount = 1):
 # The player throws items on the tile in front of them
 func drop_item(item, amount):
 	if $Player.is_dead or fishing.busy():
+		return
+	if view_only():
 		return
 	amount = min(amount, inventory.get(item, 0))
 	if amount <= 0:

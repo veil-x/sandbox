@@ -114,6 +114,9 @@ func join(text):
 	if not ResourceLoader.exists(WORLD_SCENE):
 		message.text = "World scene not found: " + WORLD_SCENE
 		return
+	if Net.mode == "client":     # online: the server sends the world
+		Net.enter_world(world_name)
+		return
 	Save.join(world_name)
 	get_tree().change_scene_to_file(WORLD_SCENE)
 

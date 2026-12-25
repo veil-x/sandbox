@@ -20,6 +20,7 @@ config/windows_native_icon="res://icon/novaria.ico"
 [autoload]
 
 Save="*uid://c4t57w7mu63ba"
+Net="*uid://bg7vd5tntunre"
 Sound="*uid://ndxfii57q2ih"
 
 [display]
