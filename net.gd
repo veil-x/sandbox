@@ -10,12 +10,13 @@ const PORT = 8910
 const LOGIN_SECONDS = 10.0      # connections that never sign in are dropped
 const BACKUP_SECONDS = 3600.0
 const WORLD_BYTES = 4000000    # largest world a client will unpack
-const PROTOCOL = 2             # raise when the messages below change
+const PROTOCOL = 3             # raise when the messages below change
 const SEND_EVERY = 1.0 / 15.0
 const MENU_SCENE = "res://main_menu.tscn"
 const WORLD_SCENE = "res://main.tscn"
 const SHEET = "res://sprites/character_sheet.png"
 
+var actions                    # online.gd
 var mode = "off"               # off, client, server
 var my_name = "Myth"
 var players = {}               # server only: peer id -> what that player last reported
@@ -44,6 +45,9 @@ var here_label: Label
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	actions = load("res://online.gd").new()
+	actions.name = "Actions"
+	add_child(actions)
 	multiplayer.connected_to_server.connect(sign_in)
 	multiplayer.connection_failed.connect(func(): stop("Could not connect"))
 	multiplayer.server_disconnected.connect(func(): stop("Server closed the connection"))
@@ -227,14 +231,9 @@ func ask_world(world_name: String):
 		return
 	if not RegEx.create_from_string("^[a-z0-9]{1,16}$").search(world_name):
 		return
-	var data = db.load_world(world_name)
+	var data = actions.open_world(world_name, sessions[id].name)
 	if data.is_empty():
-		if db.world_count() >= int(config.max_worlds):
-			return
-		data = WorldGen.generate()
-		db.save_world(world_name, data)
-		data = db.load_world(world_name)     # send exactly what is stored
-		print(sessions[id].name + " created world " + world_name)
+		return
 	sessions[id].world = world_name
 	send_world.rpc_id(id, world_name, var_to_bytes(data).compress(FileAccess.COMPRESSION_GZIP))
 
@@ -248,6 +247,7 @@ func send_world(world_name: String, packed: PackedByteArray):
 		status = "The server sent a broken world"
 		return
 	status = "Signed in"
+	actions.prepare(data)
 	Save.online_world = data
 	Save.join(world_name)
 	get_tree().change_scene_to_file(WORLD_SCENE)

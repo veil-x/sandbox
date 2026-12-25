@@ -21,6 +21,7 @@ const FISH = {
 # What the Shop sells. currency "gem" = gems, anything else = that item
 # count = how many you get for the price
 const SHOP = [
+	{"item": "world_lock", "currency": "gem", "price": 2000, "count": 1},
 	{"item": "diamond_block", "currency": "gem", "price": 3000, "count": 1},
 	{"item": "door_mover", "currency": "gem", "price": 10, "count": 1},
 	{"item": "basic_box", "currency": "diamond_block", "price": 1, "count": 2},
@@ -96,6 +97,8 @@ const NAMES = {"punch": "Fist", "wrench": "Wrench", "door_mover": "Door Mover",
 	"diamond_block": "Diamond Cube"}
 
 static func title(id):
+	if id.begins_with("world_key_"):
+		return "World Key: " + id.trim_prefix("world_key_").to_upper()
 	if NAMES.has(id):
 		return NAMES[id]
 	if id.ends_with("_seed"):
@@ -174,6 +177,17 @@ static func stand_in(id):
 		for i in 13:
 			image.fill_rect(Rect2i(2 + i, 6 + i / 2, 1, 20 - i), Color.WHITE)
 			image.fill_rect(Rect2i(29 - i, 6 + i / 2, 1, 20 - i), Color.WHITE)
+	elif id == "world_lock":
+		image.fill_rect(Rect2i(10, 4, 12, 4), Color("c9d2dc"))
+		image.fill_rect(Rect2i(10, 8, 4, 7), Color("c9d2dc"))
+		image.fill_rect(Rect2i(18, 8, 4, 7), Color("c9d2dc"))
+		image.fill_rect(Rect2i(6, 14, 20, 15), Color("ffd23f"))
+		image.fill_rect(Rect2i(14, 18, 4, 7), Color("5a3418"))
+	elif id.begins_with("world_key_"):
+		image.fill_rect(Rect2i(5, 9, 11, 11), Color("ffd23f"))
+		image.fill_rect(Rect2i(8, 12, 5, 5), Color("5a3418"))
+		image.fill_rect(Rect2i(15, 13, 14, 4), Color("ffd23f"))
+		image.fill_rect(Rect2i(23, 17, 3, 5), Color("ffd23f"))
 	elif is_fish(id):
 		var color = Color.SILVER
 		for env in FISH:

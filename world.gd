@@ -394,10 +394,15 @@ func punch_while_fishing():
 func use_selected(point):
 	if $Player.is_dead or fishing.busy():
 		return
-	if view_only():
-		return
 	var item = hud.selected_item()
 	var cell = ground.local_to_map(point)
+	if not Save.online_world.is_empty() and not Items.is_bait(item):
+		Net.actions.use(self, item, point)
+		cooldown = max(cooldown, PUNCH_DELAY)
+		return
+	if item == "world_lock":
+		hud.toast("World Locks only work in online worlds")
+		return
 	if Items.is_bait(item):
 		fishing.try_cast(cell)
 		mouse_held = false
@@ -513,9 +518,10 @@ func punch_facing():
 
 # Finds the front-most block where you clicked
 func punch(point):
-	if view_only():
-		return
 	var cell = ground.local_to_map(point)
+	if not Save.online_world.is_empty():
+		Net.actions.punch(self, cell)
+		return
 	if not in_reach(cell):
 		return
 	if farm.trees.has(cell):
@@ -661,7 +667,8 @@ func spawn_drop(item, cell, amount = 1):
 func drop_item(item, amount):
 	if $Player.is_dead or fishing.busy():
 		return
-	if view_only():
+	if item.begins_with("world_key_"):
+		hud.toast("The World Key can't be dropped")
 		return
 	amount = min(amount, inventory.get(item, 0))
 	if amount <= 0:
@@ -670,6 +677,9 @@ func drop_item(item, amount):
 	var cell = here + (Vector2i.LEFT if $Player/Sprite2D.flip_h else Vector2i.RIGHT)
 	if cell.x < 0 or cell.x >= WIDTH or not is_empty(ground, cell):
 		cell = here     # facing a wall: drop at your feet
+	if not Save.online_world.is_empty():
+		Net.actions.drop(self, item, cell, amount)
+		return
 	var dropped = drops.add(cell, item, amount, true)
 	if dropped == 0:
 		hud.toast("That tile is full")

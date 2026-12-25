@@ -45,6 +45,5 @@ Never upload `server_data` to GitHub (the patch adds it to `.gitignore`).
 4. Friends change the server address. Accounts and worlds come with you.
 
 ## Not ready yet
-- Online worlds are **look-only**: you can walk and see each other, but not break, place, farm, fish or drop.
 - Inventory, gems, XP and shop purchases are still saved on each device.
 - The server does not check movement.

@@ -131,8 +131,9 @@ func spot(cell, index):
 		(world.TILE - world.DROP_SIZE) / 2.0 - 4 * (index / SPREAD.size()))
 
 func _process(delta):
-	for cell in tiles.keys():
-		settle(cell)
+	if Save.online_world.is_empty():     # online: the server moves drops
+		for cell in tiles.keys():
+			settle(cell)
 	for cell in tiles.keys():
 		var stacks = tiles[cell]
 		var index = 0
@@ -214,6 +215,9 @@ func try_pickup(stack, resting_at, delta):
 		stack.held = false
 	if player.is_dead or stack.age < PICKUP_DELAY \
 			or stack.node.position.distance_to(player.position) >= PICKUP_RANGE:
+		return
+	if not Save.online_world.is_empty():
+		Net.actions.pickup(world, stack)
 		return
 	var added = stack.count
 	if stack.item == "gem":
