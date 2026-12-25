@@ -1,0 +1,17 @@
+# Godot generated editor cache
+.godot/
+
+# Android exported builds and signing artifacts
+*.apk
+*.aab
+*.idsig
+
+# Desktop exported builds
+*.exe
+*.pck
+
+# Temporary files
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://bb11ovs3rq8is"]
+
+[ext_resource type="Script" uid="uid://bjs4a5co3gdfw" path="res://world.gd" id="1_0xm2m"]
+[ext_resource type="Script" uid="uid://4vgrvvpk7va0" path="res://farming.gd" id="2_1bvp3"]
+[ext_resource type="PackedScene" uid="uid://cwhlnd4dkb6pd" path="res://player.tscn" id="2_h2yge"]
+
+[node name="Main" type="Node2D" unique_id=1227401739]
+script = ExtResource("1_0xm2m")
+
+[node name="Farming" type="Node2D" parent="." unique_id=498647890]
+script = ExtResource("2_1bvp3")
+
+[node name="Player" parent="." unique_id=627001685 instance=ExtResource("2_h2yge")]
+position = Vector2(320, 200)
