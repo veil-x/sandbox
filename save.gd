@@ -15,6 +15,7 @@ const SETTINGS_DEFAULTS = {
 	"button_size": 0.7, "button_opacity": 0.6,                      # touch controls
 	"swap_sides": false, "pinch_zoom": true,
 	"particles": true, "wobble": true, "sky_details": true,         # graphics
+	"account": "", "server": "127.0.0.1",           # remembered for the login page
 	"fps_limit": 0, "show_fps": false,                              # 0 = no limit
 }
 

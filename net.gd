@@ -12,7 +12,7 @@ const PORT = 8910
 const LOGIN_SECONDS = 10.0      # connections that never sign in are dropped
 const BACKUP_SECONDS = 3600.0
 const WORLD_BYTES = 4000000    # largest world a client will unpack
-const PROTOCOL = 6             # raise when the messages below change
+const PROTOCOL = 7             # raise when the messages below change
 const SEND_EVERY = 1.0 / 15.0
 const MENU_SCENE = "res://main_menu.tscn"
 const WORLD_SCENE = "res://main.tscn"
@@ -21,6 +21,8 @@ const SHEET = "res://sprites/character_sheet.png"
 var actions                    # online.gd
 var chat                       # chat.gd
 var social                     # social.gd
+var front                      # front.gd
+var registering = false        # this sign in makes a new account
 var mode = "off"               # off, client, server
 var my_name = "Myth"
 var players = {}               # server only: peer id -> what that player last reported
@@ -58,6 +60,9 @@ func _ready():
 	social = load("res://social.gd").new()
 	social.name = "Social"
 	add_child(social)
+	front = load("res://front.gd").new()
+	front.name = "Front"
+	add_child(front)
 	multiplayer.connected_to_server.connect(sign_in)
 	multiplayer.connection_failed.connect(func(): stop("Could not connect"))
 	multiplayer.server_disconnected.connect(func(): stop("Server closed the connection"))
@@ -159,7 +164,7 @@ func join_server(address):
 
 func sign_in():
 	status = "Signing in..."
-	login.rpc_id(1, PROTOCOL, my_name, password_box.text, code_box.text.strip_edges())
+	login.rpc_id(1, PROTOCOL, my_name, password_box.text, code_box.text.strip_edges(), registering)
 
 func stop(message = "Offline"):
 	if mode == "client":
@@ -181,7 +186,7 @@ func online():
 # Called by main_menu.gd when you press Join while connected
 func enter_world(world_name):
 	if not logged_in:
-		window.visible = true
+		front.offline = false
 		return
 	wanted_world = world_name
 	status = "Loading " + world_name + "..."
@@ -192,7 +197,7 @@ func enter_world(world_name):
 # The server never trusts what a player sends
 
 @rpc("any_peer", "call_remote", "reliable")
-func login(version: int, account: String, password: String, code: String):
+func login(version: int, account: String, password: String, code: String, register: bool):
 	if mode != "server":
 		return
 	var id = multiplayer.get_remote_sender_id()
@@ -210,6 +215,10 @@ func login(version: int, account: String, password: String, code: String):
 		problem = "That name is already online"
 	elif social.disguised_account(account) != "":
 		problem = "That name is taken"
+	elif register and db.has_account(account):
+		problem = "That name is already registered"
+	elif not register and not db.has_account(account):
+		problem = "No account with that name. Register first"
 	elif db.has_account(account):
 		if not db.check_password(account, password):
 			problem = "Wrong password"
@@ -474,7 +483,7 @@ func make_button(text, action):
 func update_ui():
 	var scene = get_tree().current_scene
 	var on_menu = scene != null and scene.scene_file_path == MENU_SCENE
-	open_button.visible = on_menu
+	open_button.visible = false     # the login page replaced this
 	if not on_menu:
 		window.visible = false
 	status_label.text = status

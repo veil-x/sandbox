@@ -1,15 +1,21 @@
 extends Control
-# The title screen: join a world, recent and favorite worlds, shop
+# The title screen: join a world, active / recent / favorite worlds, news, shop
 
 const Items = preload("res://items.gd")
 const UI = preload("res://ui_style.gd")
 const SettingsPanel = preload("res://settings_panel.gd")
 const WORLD_SCENE = "res://main.tscn"        # change if your game scene has another name
+const TABS = ["Active", "Recent", "Favorites"]
 
 var name_box: LineEdit
 var message: Label
-var favorite_list: VBoxContainer
-var recent_list: VBoxContainer
+var account_label: Label
+var account_button: Button
+var news_label: Label
+var world_list: VBoxContainer
+var tab_buttons = {}
+var tab = "Recent"
+var was_online = false
 var overlay: Control           # shop or settings window
 
 func _ready():
@@ -19,17 +25,24 @@ func _ready():
 	back.color = Color("5aa9e6")
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
-	var center = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var page = VBoxContainer.new()
-	page.custom_minimum_size = Vector2(460, 0)
-	page.add_theme_constant_override("separation", 6)
-	center.add_child(page)
 
-	var title = make_label("NOVARIA", 26)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	page.add_child(title)
+	# the right side is left free for the CHAT and FRIENDS buttons
+	var page = VBoxContainer.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	page.offset_left = 8
+	page.offset_right = -134
+	page.offset_top = 28
+	page.offset_bottom = -8
+	page.add_theme_constant_override("separation", 6)
+	add_child(page)
+
+	var header = HBoxContainer.new()
+	page.add_child(header)
+	header.add_child(make_label("NOVARIA", 26))
+	account_label = make_label("", 12)
+	account_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	account_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	header.add_child(account_label)
 
 	var row = HBoxContainer.new()
 	page.add_child(row)
@@ -41,21 +54,45 @@ func _ready():
 	row.add_child(name_box)
 	row.add_child(make_button("Join", func(): join(name_box.text)))
 
-	message = make_label("", 13)
+	message = make_label("", 12)
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(message)
 
 	var columns = HBoxContainer.new()
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(columns)
-	recent_list = make_column(columns, "Recently Visited")
-	favorite_list = make_column(columns, "Favorites")
+
+	var worlds = make_panel(columns, 1.3)
+	var tabs = HBoxContainer.new()
+	worlds.add_child(tabs)
+	for title in TABS:
+		var button = make_button(title, show_tab.bind(title))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(button)
+		tab_buttons[title] = button
+	world_list = make_scroll(worlds)
+
+	var news = make_panel(columns, 1.0)
+	news.add_child(make_label("News", 16))
+	news_label = make_label("", 12)
+	news_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	news_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	make_scroll(news).add_child(news_label)
 
 	var bottom = HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	page.add_child(bottom)
 	bottom.add_child(make_button("Shop", open_shop))
 	bottom.add_child(make_button("Settings", open_settings))
-	fill_lists()
+	account_button = make_button("", change_account)
+	bottom.add_child(account_button)
+
+	Net.front.lobby_changed.connect(refresh)
+	was_online = online()
+	show_tab("Active" if was_online else "Recent")
+
+func online():
+	return Net.mode == "client" and Net.logged_in
 
 func make_label(text, font_size = 14):
 	var label = Label.new()
@@ -67,43 +104,94 @@ func make_button(text, action: Callable):
 	var button = Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size.y = 34
+	button.custom_minimum_size.y = 32
 	if action.is_valid():
 		button.pressed.connect(action)
 	return button
 
-func make_column(parent, title):
+func make_panel(parent, share):
 	var panel = PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_stretch_ratio = share
 	parent.add_child(panel)
 	var box = VBoxContainer.new()
 	panel.add_child(box)
-	box.add_child(make_label(title, 16))
+	return box
+
+# A scrolling list that fills the rest of a panel
+func make_scroll(parent):
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size.y = 100
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
+	parent.add_child(scroll)
 	var list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	return list
 
-func fill_lists():
-	for pair in [[recent_list, Save.recent], [favorite_list, Save.favorites]]:
-		for child in pair[0].get_children():
-			child.queue_free()
-		for world_name in pair[1]:
-			var row = HBoxContainer.new()
-			pair[0].add_child(row)
-			var button = make_button(world_name.to_upper(), join.bind(world_name))
-			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(button)
-			var mark = "- Fav" if Save.favorites.has(world_name) else "+ Fav"
-			row.add_child(make_button(mark, favorite.bind(world_name)))
+func show_tab(title):
+	tab = title
+	refresh()
+
+func refresh():
+	for title in tab_buttons:
+		tab_buttons[title].add_theme_stylebox_override("normal",
+			UI.box(UI.BLUE, UI.YELLOW) if title == tab else UI.box(UI.DARK))
+	if online():
+		account_label.text = "%s  -  %d online" % [Net.my_name, Net.front.lobby.online]
+		account_button.text = "Log out"
+		news_label.text = Net.front.lobby.news
+	else:
+		account_label.text = "Offline"
+		account_button.text = "Log in"
+		news_label.text = "Log in to see the news."
+	fill_worlds()
+
+func fill_worlds():
+	for child in world_list.get_children():
+		world_list.remove_child(child)
+		child.queue_free()
+	var names = Save.recent if tab == "Recent" else Save.favorites
+	var counts = {}
+	for entry in Net.front.lobby.worlds:
+		counts[entry[0]] = entry[1]
+	if tab == "Active":
+		names = counts.keys()
+	if names.is_empty():
+		var empty = {"Active": "Nobody is in a world right now." if online() else "Log in to see active worlds.",
+			"Recent": "Worlds you visit show up here.", "Favorites": "Tap + Fav to keep a world here."}[tab]
+		var label = make_label(empty, 12)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		world_list.add_child(label)
+	for world_name in names:
+		var row = HBoxContainer.new()
+		world_list.add_child(row)
+		var text = world_name.to_upper()
+		if counts.has(world_name):
+			text += "  (%d)" % counts[world_name]
+		var button = make_button(text, join.bind(world_name))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
+		var mark = "- Fav" if Save.favorites.has(world_name) else "+ Fav"
+		row.add_child(make_button(mark, favorite.bind(world_name)))
 
 func favorite(world_name):
 	Save.toggle_favorite(world_name)
-	fill_lists()
+	fill_worlds.call_deferred()
+
+func change_account():
+	if online():
+		Net.front.log_out()
+	else:
+		Net.front.offline = false
+
+# Signing in or out changes what the screen shows
+func _process(_delta):
+	if online() != was_online:
+		was_online = online()
+		show_tab("Active" if was_online else "Recent")
+	if online() and Net.status.begins_with("Loading"):
+		message.text = Net.status
 
 func join(text):
 	var world_name = text.strip_edges().to_lower()
