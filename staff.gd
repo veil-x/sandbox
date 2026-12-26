@@ -146,6 +146,14 @@ func run(text):
 	if allowed < COMMANDS[command][0]:
 		say("Your rank can't use this")
 		return
+	if Save.account:
+		if command in ["give", "gems", "level", "skills"]:
+			Net.bags.send("dev", {"command": command, "args": args})
+			say("Sent to the server")
+			return
+		if command in ["catch", "grow", "reset"]:
+			say("Offline only")
+			return
 	print("STAFF %s: %s" % [RANKS[rank], text])
 	call("do_" + command, args)
 	update_toggles()

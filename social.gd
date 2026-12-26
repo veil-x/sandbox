@@ -282,6 +282,8 @@ func options(id, target):
 		and disguise_of(other).is_empty()
 	var staff = mine >= MODERATOR and mine > theirs
 	var local = same and theirs == PLAYER and has_rights(who, here) and not is_owner(target, here)
+	if same:
+		list.append(["trade", "Trade"])
 	if same and (staff or local):
 		list.append_array([["pull", "Pull to me"], ["kick", "Kick to door"], ["worldban", "World ban"]])
 	if staff:
@@ -424,7 +426,7 @@ func act(action: String, target: String, extra: String):
 				store_friends(pair[0], data)
 			send_friends(id)
 		"pull":
-			order.rpc_id(other, "move", Net.players[id].at)
+			order.rpc_id(other, "move", Net.bags.allowed(other, Net.players[id].at))
 			tell(other, me + " pulled you")
 			note(me, "pulled %s in %s" % [target, here])
 		"kick":
@@ -502,7 +504,7 @@ func act_on_disguise(id, action, account, extra):
 			report(id, fake.to_lower(), Net.chat.clean(extra), account)
 		"pull":
 			if allowed:
-				order.rpc_id(other, "move", Net.players[id].at)
+				order.rpc_id(other, "move", Net.bags.allowed(other, Net.players[id].at))
 				tell(other, me + " pulled you")
 		"kick":
 			if allowed:
@@ -777,6 +779,9 @@ func show_card(data):
 
 func choose(action, target):
 	match action:
+		"trade":
+			close()
+			Net.trade.send("request", {"name": target})
 		"message":
 			close()
 			Net.chat.open_strip()

@@ -18,6 +18,7 @@ var start_health = 0
 var catch = {}                  # species, size, weight, value (or a material)
 
 var reel                        # reel.gd, filled in by world.gd
+var waiting = false             # online: waiting for the server's result
 
 func player():
 	return world.get_node("Player")
@@ -77,6 +78,7 @@ func bite_chance():
 func cancel(message = ""):
 	state = "idle"
 	reel.close()
+	waiting = false
 	queue_redraw()
 	if message != "":
 		world.hud.toast(message)
@@ -97,13 +99,17 @@ func _process(delta):
 	if state == "wait":
 		timer -= delta
 		if timer <= 0.0:
-			if randf() < bite_chance():
+			if Save.account or randf() < bite_chance():
 				bite()
 			else:
 				timer = bite_time()     # no bite yet, you keep your bait
 
 # The bait is used here, win or lose. The minigame starts right away
 func bite():
+	if Save.account:
+		timer = bite_time()
+		Net.bags.send("bite", {"cell": cell, "bait": bait})
+		return
 	if not Save.remove_item(bait):
 		cancel("No bait left")
 		return
@@ -182,6 +188,17 @@ func pick_size():
 # The fish goes straight into your inventory, so closing the game can't lose it
 func secure(bonus_gems = 0, best_combo = 1.0, hits = 1):
 	state = "result"
+	if Save.account:
+		waiting = true
+		catch.merge({"stored": true, "xp": 0, "bonus": 0.0, "value": 0, "bonus_gems": 0}, true)
+		Net.bags.send("land", {"gems": bonus_gems, "combo": best_combo, "hits": hits})
+		return
+	settle(bonus_gems, best_combo, hits)
+	world.gain_xp("fishing", catch.xp)
+	world.hud.refresh()
+
+# What the catch gives. Also used by the server
+func settle(bonus_gems, best_combo, hits):
 	catch.stored = Save.add_item(catch.species) > 0     # fish or material
 	catch.xp = ceili(Items.SIZES[catch.size].xp * Items.ENV_VALUE[env])
 	if catch.get("material", false):
@@ -191,8 +208,6 @@ func secure(bonus_gems = 0, best_combo = 1.0, hits = 1):
 		catch.value = max(1, Skills.sale_value(catch.base * (1.0 + catch.bonus), env))
 	catch.bonus_gems = bonus_gems
 	Save.add_gems(bonus_gems)
-	world.gain_xp("fishing", catch.xp)
-	world.hud.refresh()
 
 func show_result():
 	state = "popup"
@@ -209,6 +224,7 @@ func keep():
 func sell():
 	if state == "popup" and not catch.get("material", false) \
 			and (not catch.stored or Save.remove_item(catch.species)):
+		Save.tell("sell", {})
 		Save.add_gems(catch.value)
 		world.hud.refresh()
 	state = "idle"

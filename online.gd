@@ -90,8 +90,11 @@ func request(data: Dictionary):
 		for other in here:
 			if Net.players.has(other) and Net.players[other].world == world_name:
 				others.append(Net.players[other].at)
+	if not Net.bags.prepare_action(id, data):
+		return
 	var result = state.act(Net.sessions[id].name.to_lower(), data, Net.players[id].at, others,
 		Net.social.powers(Net.sessions[id].name))
+	Net.bags.finish_action(id, result.grant)
 	if not result.ops.is_empty():
 		for other in here:
 			changes.rpc_id(other, world_name, result.ops, other == id)
@@ -100,6 +103,7 @@ func request(data: Dictionary):
 			"owner": state.owner_name()}
 	if not result.grant.is_empty() or result.toast != "":
 		reward.rpc_id(id, result.grant, result.toast)
+	Net.bags.sync(id)
 
 # ---------- GAME: ASKING ----------
 

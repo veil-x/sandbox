@@ -153,7 +153,7 @@ func _process(delta):
 		clock = 0.0
 	elif phase == "play":
 		step(delta)
-	elif phase == "result" and clock >= RESULT_TIME:
+	elif phase == "result" and clock >= RESULT_TIME and not fishing.waiting:
 		close()
 		fishing.show_result()
 	screen.queue_redraw()

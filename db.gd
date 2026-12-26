@@ -20,6 +20,8 @@ func open(data_folder):
 	sql.verbosity_level = 0
 	if not sql.open_db():
 		return "Could not open " + sql.path
+	sql.query("PRAGMA journal_mode=WAL")
+	sql.query("PRAGMA synchronous=NORMAL")
 	for statement in [
 			"CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)",
 			"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, salt TEXT, hash TEXT, created INTEGER, last_seen INTEGER)",

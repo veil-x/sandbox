@@ -119,11 +119,12 @@ func say(kind: String, text: String, target: String):
 			if waited < BROADCAST_COOLDOWN * 1000 and not developer:
 				tell(id, "system", "", "Broadcast ready in %d s" % ceili(BROADCAST_COOLDOWN - waited / 1000.0))
 				return
+			if not developer and not Net.bags.charge(id, BROADCAST_COST):
+				tell(id, "system", "", "A global broadcast costs %d gems" % BROADCAST_COST)
+				return
 			last_broadcast[key] = now
 			for other in Net.sessions:
 				tell(other, "global", sender, message, world_of(id), 0, title)
-			if not developer:
-				paid.rpc_id(id)
 			print("GLOBAL %s: %s" % [account, message])
 		"pm":
 			var other = find_peer(target)

@@ -12,7 +12,7 @@ const PORT = 8910
 const LOGIN_SECONDS = 10.0      # connections that never sign in are dropped
 const BACKUP_SECONDS = 3600.0
 const WORLD_BYTES = 4000000    # largest world a client will unpack
-const PROTOCOL = 7             # raise when the messages below change
+const PROTOCOL = 9             # raise when the messages below change
 const SEND_EVERY = 1.0 / 15.0
 const MENU_SCENE = "res://main_menu.tscn"
 const WORLD_SCENE = "res://main.tscn"
@@ -22,6 +22,8 @@ var actions                    # online.gd
 var chat                       # chat.gd
 var social                     # social.gd
 var front                      # front.gd
+var bags                       # player_data.gd
+var trade                      # trade.gd
 var registering = false        # this sign in makes a new account
 var mode = "off"               # off, client, server
 var my_name = "Myth"
@@ -34,7 +36,7 @@ var wanted_world = ""          # client only: the world we asked for
 
 # server only
 var db
-var config = {"port": PORT, "max_players": 32, "max_worlds": 200, "join_code": "", "admins": "", "mods": ""}
+var config = {"port": PORT, "max_players": 32, "max_worlds": 200, "join_code": "", "admins": "", "mods": "", "test_kit": true}
 var sessions = {}              # peer id -> {"name", "world"} for signed-in players
 var waiting = {}               # peer id -> seconds left to sign in
 var backup_timer = BACKUP_SECONDS
@@ -63,6 +65,12 @@ func _ready():
 	front = load("res://front.gd").new()
 	front.name = "Front"
 	add_child(front)
+	bags = load("res://player_data.gd").new()
+	bags.name = "Bags"
+	add_child(bags)
+	trade = load("res://trade.gd").new()
+	trade.name = "Trade"
+	add_child(trade)
 	multiplayer.connected_to_server.connect(sign_in)
 	multiplayer.connection_failed.connect(func(): stop("Could not connect"))
 	multiplayer.server_disconnected.connect(func(): stop("Server closed the connection"))
@@ -310,6 +318,8 @@ func store(id, state):
 		return
 	# name and world come from the server's own records, not from the player
 	var inside = state.get("inside", false) == true
+	if not bags.allow_move(id, at, inside):
+		return
 	players[id] = {"id": id, "name": social.shown_name(id), "title": social.shown_rank(id),
 		"level": social.disguise_of(id).get("level", clampi(int(state.get("level", 1)), 1, Skills.MAX_LEVEL.character)),
 		"world": sessions[id].world if inside else "", "at": at,

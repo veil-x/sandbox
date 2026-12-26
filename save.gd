@@ -41,6 +41,7 @@ var kit = 0               # which set of test items you have received
 var world                 # filled in by world.gd once the world is built
 var dirty = false         # true when something is not saved yet
 var online_world = {}     # filled while you are in a world owned by a server
+var account = false       # true: your data belongs to the server, not to this device
 
 func _ready():
 	load_player()
@@ -108,6 +109,7 @@ func toggle_equip(slot, id):
 	else:
 		equipped[slot] = id
 	changed()
+	tell("equip", {"slot": slot, "id": equipped.get(slot, "")})
 
 func add_xp(track, amount):
 	xp[track] = int(xp.get(track, 0)) + amount
@@ -122,18 +124,25 @@ func spend_xp(track, amount):
 func raise_skill(id):
 	skills[id] = int(skills.get(id, 0)) + 1
 	changed()
+	tell("skill", {"id": id})
 
 func set_hotbar(items, locks):
 	if items != hotbar or locks != locked:
 		hotbar = items.duplicate()
 		locked = locks.duplicate()
 		changed()
+		tell("hotbar", {"items": hotbar, "locks": locked})
+
+func tell(kind, info):
+	if account and Net.mode == "client":
+		Net.bags.send(kind, info)
 
 # ---------- SHOP ----------
 
 # Buys one shop entry. Returns "" when it worked, or why it didn't
 func buy(entry):
 	var item = entry.item
+	tell("buy", {"item": entry.item})
 	if room(item) < entry.count:
 		return "You can't carry more of these"
 	if entry.currency == "gem":
@@ -258,7 +267,7 @@ func save_if_changed():
 
 func save_now():
 	save_settings()
-	var player_saved = write_file(PLAYER_FILE, {
+	var player_saved = account or write_file(PLAYER_FILE, {
 		"gems": gems, "inventory": inventory, "hotbar": hotbar, "locked": locked,
 		"equipped": equipped, "xp": xp, "skills": skills, "kit": kit})
 	# no world to write on the main screen

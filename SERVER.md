@@ -36,7 +36,7 @@ Your PC must stay on and awake.
 
 Never upload `server_data` to GitHub (the patch adds it to `.gitignore`).
 
-**Restore a backup:** stop the server, then copy the backup over `novaria.db`.
+**Restore a backup:** stop the server, delete `novaria.db-wal` and `novaria.db-shm` if present, then copy the backup over `novaria.db`.
 
 ## Moving to paid hosting later
 1. Rent a small Linux (x86_64) server and put the Godot 4.8 Linux program on it.
@@ -45,5 +45,4 @@ Never upload `server_data` to GitHub (the patch adds it to `.gitignore`).
 4. Friends change the server address. Accounts and worlds come with you.
 
 ## Not ready yet
-- Inventory, gems, XP and shop purchases are still saved on each device.
-- The server does not check movement.
+- The movement check is basic: it does not catch hovering.
