@@ -17,6 +17,7 @@ const COMMANDS = {
 	"fly": [MODERATOR, "fly"],
 	"noclip": [MODERATOR, "noclip"],
 	"god": [MODERATOR, "god"],
+	"pickup": [MODERATOR, "pickup  (on / off)"],
 	"invis": [MODERATOR, "invis  (online)"],
 	"mod": [MODERATOR, "mod  (online mod tools)"],
 	"give": [DEVELOPER, "give dirt_seed 50"],
@@ -60,7 +61,7 @@ func _ready():
 	panel.add_child(list)
 	var row = HBoxContainer.new()
 	list.add_child(row)
-	for id in ["fly", "noclip", "god"]:
+	for id in ["fly", "noclip", "god", "pickup"]:
 		var button = make_button("", run.bind(id))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
@@ -128,7 +129,7 @@ func say(text):
 
 func update_toggles():
 	for id in toggles:
-		var on = player().get(id)
+		var on = not Net.social.pickup_off if id == "pickup" else player().get(id)
 		toggles[id].text = "%s: %s" % [id.capitalize(), "ON" if on else "off"]
 		toggles[id].disabled = rank < MODERATOR
 
@@ -208,10 +209,15 @@ func sync_rank():
 		debug_label.visible = false
 	if rank < MODERATOR:
 		panel.visible = false
+		Net.social.pickup_off = false
 		player().fly = false
 		player().noclip = false
 		player().god = false
 	update_toggles()
+
+func do_pickup(_args):
+	Net.social.pickup_off = not Net.social.pickup_off
+	say("Item pickup " + ("off: drops stay on the ground" if Net.social.pickup_off else "on"))
 
 # ---------- DEVELOPER ----------
 
@@ -358,10 +364,15 @@ func do_rank(args):
 		player().fly = false
 		player().noclip = false
 		player().god = false
+		Net.social.pickup_off = false
 	say("Now acting as " + args[0])
 
 func _process(_delta):
 	sync_rank()
+	if panel.visible:     # pickup can also be switched from chat or Mod Tools
+		update_toggles()
+	if Save.online_world.is_empty():      # offline: preview your title ("rank moderator")
+		player().set_title(player().ign, rank)
 	if debug_label.visible:
 		var cell = world.ground.local_to_map(world.get_global_mouse_position())
 		var found = []

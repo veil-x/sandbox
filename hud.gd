@@ -7,6 +7,8 @@ const Skills = preload("res://skills.gd")
 const Blocks = preload("res://block_db.gd")
 const Staff = preload("res://staff.gd")
 const SettingsPanel = preload("res://settings_panel.gd")
+const SkillsWindow = preload("res://skills_window.gd")
+const RecipesWindow = preload("res://recipes_window.gd")
 
 const SLOT = 48
 const GAP = 4
@@ -273,25 +275,18 @@ func open_settings():
 	var list = open_window("Settings")
 	list.add_child(SettingsPanel.new())
 
+# Recipes and Skills fill the screen and have their own files
+func open_full_window(screen):
+	close_menu()
+	close_window()
+	screen.hud = self
+	window = screen
+	root.add_child(screen)
+
 func open_recipes():
-	var list = open_window("Recipes")
-	recipe_search = LineEdit.new()
-	recipe_search.placeholder_text = "Search..."
-	list.add_child(recipe_search)
-	var view = ScrollContainer.new()
-	view.custom_minimum_size = Vector2(460, 200)
-	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	list.add_child(view)
-	var rows = VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	view.add_child(rows)
-	for pair in Blocks.recipes():
-		var parts = pair.split("+")
-		rows.add_child(make_label("%s + %s  =  %s" % [Items.title(parts[0]),
-			Items.title(parts[1]), Items.title(Blocks.recipes()[pair])], 13))
-	recipe_search.text_changed.connect(func(text):
-		for row in rows.get_children():
-			row.visible = text == "" or row.text.to_lower().contains(text.to_lower()))
+	var screen = RecipesWindow.new()
+	open_full_window(screen)
+	recipe_search = screen.search
 
 func open_help():
 	var list = open_window("Help")
@@ -305,55 +300,8 @@ func open_help():
 
 # ---------- levels and skills ----------
 
-func open_skills(track = "farming", scrolled = 0):
-	var list = open_window("Skills")
-	var character = Skills.level_info("character")
-	list.add_child(make_label("Character level %d  %s" % [character.level, xp_text(character)]))
-	var tabs = HBoxContainer.new()
-	list.add_child(tabs)
-	for choice in ["farming", "fishing"]:
-		var tab = make_button(choice.capitalize(), open_skills.bind(choice))
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if choice == track:
-			tab.add_theme_stylebox_override("normal", UI.box(UI.BLUE, UI.YELLOW))
-		tabs.add_child(tab)
-	var info = Skills.level_info(track)
-	var header = "Level %d  %s" % [info.level, xp_text(info)]
-	if track == "farming":
-		header += "   XP to spend: %d" % Skills.spendable_xp()
-	else:
-		header += "   Points: %d" % Skills.fishing_points()
-	list.add_child(make_label(header))
-	var view = ScrollContainer.new()
-	view.custom_minimum_size = Vector2(380, 170)
-	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	list.add_child(view)
-	var rows = VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	view.add_child(rows)
-	var skills = Skills.fishing_list()
-	if track == "farming":
-		skills = Skills.FARMING.keys().map(func(id): return Skills.FARMING[id].merged({"id": id}))
-	for skill in skills:
-		var row = HBoxContainer.new()
-		rows.add_child(row)
-		var rank = Skills.rank(skill.id)
-		var cost = Skills.xp_cost(skill.id)
-		var price = "\nNext level: %d XP" % cost if cost > 0 else ""
-		var label = make_label("%s  %d/%d\n%s%s" % [skill.name, rank, skill.max, skill.text, price], 13)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-		var text = "Max" if rank >= skill.max else ("Learn" if Skills.is_open(skill.id) else "Locked")
-		var button = make_button(text, learn.bind(track, skill, view))
-		button.custom_minimum_size.x = 70
-		button.disabled = text != "Learn" or not Skills.can_afford(skill.id)
-		row.add_child(button)
-	view.set_deferred("scroll_vertical", scrolled)
-
-func learn(track, skill, view):
-	if Skills.buy(skill.id, skill.max):
-		refresh()
-		open_skills.call_deferred(track, view.scroll_vertical)
+func open_skills():
+	open_full_window(SkillsWindow.new())
 
 func xp_text(info):
 	return "(max)" if info.need == 0 else "(%d/%d XP)" % [info.xp, info.need]

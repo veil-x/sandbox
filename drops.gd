@@ -213,6 +213,8 @@ func try_pickup(stack, resting_at, delta):
 		if resting_at.distance_to(player.position) < PICKUP_RANGE:
 			return
 		stack.held = false
+	if Net.social.pickup_off:      # switched off in the staff tools
+		return
 	if player.is_dead or stack.age < PICKUP_DELAY \
 			or stack.node.position.distance_to(player.position) >= PICKUP_RANGE:
 		return

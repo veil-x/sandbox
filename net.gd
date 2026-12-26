@@ -4,13 +4,15 @@ extends Node
 
 const UI = preload("res://ui_style.gd")
 const Database = preload("res://db.gd")
+const Titles = preload("res://titles.gd")
+const Skills = preload("res://skills.gd")
 const WorldGen = preload("res://world_gen.gd")
 
 const PORT = 8910
 const LOGIN_SECONDS = 10.0      # connections that never sign in are dropped
 const BACKUP_SECONDS = 3600.0
 const WORLD_BYTES = 4000000    # largest world a client will unpack
-const PROTOCOL = 5             # raise when the messages below change
+const PROTOCOL = 6             # raise when the messages below change
 const SEND_EVERY = 1.0 / 15.0
 const MENU_SCENE = "res://main_menu.tscn"
 const WORLD_SCENE = "res://main.tscn"
@@ -206,6 +208,8 @@ func login(version: int, account: String, password: String, code: String):
 		problem = "Passwords need at least 6 characters"
 	elif sessions.values().any(func(s): return s.name.to_lower() == account.to_lower()):
 		problem = "That name is already online"
+	elif social.disguised_account(account) != "":
+		problem = "That name is taken"
 	elif db.has_account(account):
 		if not db.check_password(account, password):
 			problem = "Wrong password"
@@ -297,7 +301,8 @@ func store(id, state):
 		return
 	# name and world come from the server's own records, not from the player
 	var inside = state.get("inside", false) == true
-	players[id] = {"id": id, "name": sessions[id].name,
+	players[id] = {"id": id, "name": social.shown_name(id), "title": social.shown_rank(id),
+		"level": social.disguise_of(id).get("level", clampi(int(state.get("level", 1)), 1, Skills.MAX_LEVEL.character)),
 		"world": sessions[id].world if inside else "", "at": at,
 		"frame": clampi(int(state.get("frame", 0)), 0, 8),
 		"flip": bool(state.get("flip", false)), "shown": bool(state.get("shown", true))}
@@ -315,10 +320,11 @@ func my_state():
 	if not in_world() or Save.online_world.is_empty():
 		return {"inside": false, "at": Vector2.ZERO}
 	var player = Save.world.get_node("Player")
-	if player.ign != my_name:
-		player.set_ign(my_name)
+	var shown = social.my_disguise if social.my_disguise != "" else my_name
+	player.set_title(shown, 0 if social.my_disguise != "" else social.my_rank)
 	var sprite = player.get_node("Sprite2D")
 	return {"inside": true, "at": player.position,
+		"level": Skills.level_info("character").level,
 		"frame": 0 if player.showing_fishing else sprite.frame,
 		"flip": sprite.flip_h, "shown": player.visible}
 
@@ -365,7 +371,7 @@ func show_players(list):
 			avatar.visible = info.shown
 			avatar.get_node("body").frame = info.frame
 			avatar.get_node("body").flip_h = info.flip
-			avatar.get_node("tag").text = info.name
+			avatar.get_node("tag").setup(info.name, info.title)
 	for id in avatars.keys():
 		if not seen.has(id):
 			if is_instance_valid(avatars[id]):
@@ -383,16 +389,11 @@ func make_avatar(at):
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.position.y = 16.0 - body.texture.get_height() * 0.25     # feet on the floor
 	avatar.add_child(body)
-	var tag = Label.new()
+	var tag = Titles.new()
 	tag.name = "tag"
-	tag.size = Vector2(240, 28)
 	tag.scale = Vector2(0.5, 0.5)
-	tag.position = Vector2(-60, -36)
+	tag.position = Vector2(0, -36)
 	tag.z_index = 10
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_font_size_override("font_size", 20)
-	tag.add_theme_constant_override("outline_size", 6)
-	tag.add_theme_color_override("font_outline_color", Color.BLACK)
 	avatar.add_child(tag)
 	Save.world.add_child(avatar)
 	return avatar
@@ -477,6 +478,6 @@ func update_ui():
 	if not on_menu:
 		window.visible = false
 	status_label.text = status
-	here_label.visible = in_world() and mode != "off"
+	here_label.visible = in_world() and mode != "off" and not social.is_open()
 	if here_label.visible:
 		here_label.text = "Online: %d here" % (avatars.size() + 1) if online() else status

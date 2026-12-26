@@ -30,6 +30,11 @@ var dirty = false
 var ops = []
 var grant = {}
 var toast = ""
+var rank_now = 0              # staff rank of whoever is asking
+var trusted_now = false
+
+const MODERATOR = 1
+const DEVELOPER = 3
 
 func now():
 	return Time.get_unix_time_from_system()
@@ -82,6 +87,21 @@ func owner_name():
 func can_build(who):
 	return lock.is_empty() or owner_name() == who or lock.access.has(who)
 
+# Staff may build in any world
+func may_build(who):
+	return rank_now >= MODERATOR or can_build(who)
+
+# The owner's powers. The developer has them everywhere
+func is_boss(who):
+	return rank_now >= DEVELOPER or owner_name() == who
+
+# Taking things into your bag. An untrusted moderator can't in a world locked by someone else
+func may_keep(who):
+	if rank_now != MODERATOR or trusted_now or can_build(who):
+		return true
+	toast = "Only trusted moderators can take items from locked worlds"
+	return false
+
 func denied():
 	toast = "This world is locked by " + owner_name().to_upper()
 
@@ -89,7 +109,9 @@ func denied():
 
 # who = account name in lowercase, at = where the server last saw them,
 # others = positions of everyone in the world
-func act(who, request, at, others):
+func act(who, request, at, others, powers = {}):
+	rank_now = powers.get("rank", 0)
+	trusted_now = powers.get("trusted", false)
 	ops = []
 	grant = {}
 	toast = ""
@@ -100,7 +122,7 @@ func act(who, request, at, others):
 	elif cell is Vector2i and inside(cell):
 		var here = Vector2i((at / TILE).floor())
 		var gap = (cell - here).abs()
-		var near = gap.x <= REACH and gap.y <= REACH
+		var near = rank_now >= DEVELOPER or (gap.x <= REACH and gap.y <= REACH)
 		match kind:
 			"punch":
 				if near:
@@ -114,7 +136,7 @@ func act(who, request, at, others):
 				throw_item(cell, str(request.get("item", "")), int(request.get("amount", 0)), near)
 			"pickup":
 				if near:
-					pickup(cell, str(request.get("item", "")), int(request.get("want", 0)))
+					pickup(who, cell, str(request.get("item", "")), int(request.get("want", 0)))
 	if not ops.is_empty():
 		dirty = true
 	return {"ops": ops, "grant": grant, "toast": toast}
@@ -153,7 +175,7 @@ func hit(layer, cell, block, needed):
 	return true
 
 func punch(who, cell, request):
-	if not can_build(who):
+	if not may_build(who):
 		denied()
 		return
 	if trees.has(cell):
@@ -169,7 +191,7 @@ func punch(who, cell, request):
 		ops.append(["weather", weather_list()])
 		return
 	if boxes.has(cell):
-		punch_box(cell, request)
+		punch_box(who, cell, request)
 		return
 	for layer in LAYERS:
 		var block = layers[layer].get(cell, "")
@@ -177,7 +199,7 @@ func punch(who, cell, request):
 			continue
 		if block in ["bedrock", "door"]:
 			return
-		if block == "world_lock" and owner_name() != who:
+		if block == "world_lock" and not is_boss(who):
 			toast = "Only the owner can break the World Lock"
 			return
 		if not hit(layer, cell, block, 3):
@@ -218,10 +240,10 @@ func harvest(cell, ripe, request):
 	elif not tree.spliced or randf() < 0.5:
 		add_drop(cell, tree.id + "_seed", 1, true)
 
-func punch_box(cell, request):
+func punch_box(who, cell, request):
 	var box = boxes[cell]
 	if now() < box.ready_at:
-		if hit("box", cell, "", 3):
+		if may_keep(who) and hit("box", cell, "", 3):
 			boxes.erase(cell)
 			ops.append(["box", cell, null])
 			give(box.type)
@@ -249,13 +271,15 @@ func punch_box(cell, request):
 
 func wrench(who, cell):
 	if layers.decoration.get(cell, "") == "world_lock":
-		if owner_name() == who:
+		if is_boss(who):
 			grant.lock_menu = true
 		else:
 			toast = "World owned by " + owner_name().to_upper()
 	elif weather.has(cell):
-		if not can_build(who):
+		if not may_build(who):
 			denied()
+			return
+		if not may_keep(who):
 			return
 		give(weather[cell][0])
 		weather.erase(cell)
@@ -275,7 +299,7 @@ func place(who, cell, item, near, request, others):
 func try_place(who, cell, item, request, others):
 	if cell.y >= HEIGHT - 2:
 		return false
-	if not can_build(who):
+	if not may_build(who):
 		denied()
 		return false
 	var below = layers.ground.has(cell + Vector2i.DOWN)
@@ -352,13 +376,13 @@ func try_place(who, cell, item, request, others):
 # ---------- WORLD LOCK SETTINGS (owner only) ----------
 
 func lock_change(who, kind, target, others_names):
-	if lock.is_empty() or owner_name() != who:
+	if lock.is_empty() or not is_boss(who):
 		return
 	if kind == "lock_key":
 		give("world_key_" + world_name)
 		return
 	if kind == "lock_add":
-		if target != who and not lock.access.has(target) and others_names.has(target):
+		if target != owner_name() and not lock.access.has(target) and others_names.has(target):
 			lock.access.append(target)
 	else:
 		lock.access.erase(target)
@@ -426,7 +450,9 @@ func settle(cell):
 	for s in moving:
 		add_drop(to, s[0], s[1], false)
 
-func pickup(cell, item, want):
+func pickup(who, cell, item, want):
+	if not may_keep(who):
+		return
 	var stacks = drops.get(cell, [])
 	for s in stacks:
 		if s[0] != item:

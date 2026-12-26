@@ -522,6 +522,10 @@ func punch_facing():
 
 # Finds the front-most block where you clicked
 func punch(point):
+	if not Save.online_world.is_empty() and Net.social.invisible:
+		mouse_held = false
+		hud.toast("You can't punch while invisible")
+		return
 	var cell = ground.local_to_map(point)
 	if not Save.online_world.is_empty():
 		Net.actions.punch(self, cell)

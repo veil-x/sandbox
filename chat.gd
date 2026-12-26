@@ -3,6 +3,7 @@ extends Node
 # A child of Net, so the same path exists on the game and the server.
 
 const UI = preload("res://ui_style.gd")
+const Titles = preload("res://titles.gd")
 
 const BROADCAST_COST = 1000     # TEMPORARY: gems are still kept on the player's device
 const BROADCAST_COOLDOWN = 10   # seconds
@@ -61,7 +62,7 @@ func peers_in(world_name):
 
 func find_peer(account):
 	for id in Net.sessions:
-		if Net.sessions[id].name.to_lower() == account.to_lower() and not Net.social.is_hidden(id):
+		if Net.social.shown_name(id).to_lower() == account.to_lower().trim_prefix("@") and not Net.social.is_hidden(id):
 			return id
 	return 0
 
@@ -77,9 +78,9 @@ static func clean(text):
 			result += text[i]
 	return result.strip_edges()
 
-# kind, who it is about, the text, a world name, the speaker's connection
-func tell(id, kind, who = "", text = "", place = "", peer = 0):
-	deliver.rpc_id(id, kind, who, text, place, peer)
+# kind, who it is about, the text, a world name, the speaker's connection and staff rank
+func tell(id, kind, who = "", text = "", place = "", peer = 0, title = 0):
+	deliver.rpc_id(id, kind, who, text, place, peer, title)
 
 @rpc("any_peer", "call_remote", "reliable")
 func say(kind: String, text: String, target: String):
@@ -94,46 +95,50 @@ func say(kind: String, text: String, target: String):
 	var message = clean(text)
 	if message == "":
 		return
-	var sender = Net.sessions[id].name
-	var muted = Net.social.muted_for(sender)
+	var account = Net.sessions[id].name
+	var sender = Net.social.shown_name(id)     # a disguise, when undercover
+	var title = Net.social.shown_rank(id)
+	var developer = Net.social.rank_of(account) >= Net.social.DEVELOPER
+	var muted = Net.social.muted_for(account)
 	if muted > 0 and kind != "announce":
 		tell(id, "system", "", "You are muted for %d more minutes" % ceili(muted / 60.0))
 		return
-	var said = recent.get(sender.to_lower(), [])
+	var said = recent.get(account.to_lower(), [])
 	said.append(message)
-	recent[sender.to_lower()] = said.slice(maxi(said.size() - 5, 0))
+	recent[account.to_lower()] = said.slice(maxi(said.size() - 5, 0))
 	match kind:
 		"world":
 			if world_of(id) == "":
 				tell(id, "system", "", "Join a world to use world chat")
 				return
 			for other in peers_in(world_of(id)):
-				tell(other, "world", sender, message, "", id)
+				tell(other, "world", sender, message, "", id, title)
 		"global":
-			var key = sender.to_lower()
+			var key = account.to_lower()
 			var waited = now - last_broadcast.get(key, -BROADCAST_COOLDOWN * 1000)
-			if waited < BROADCAST_COOLDOWN * 1000:
+			if waited < BROADCAST_COOLDOWN * 1000 and not developer:
 				tell(id, "system", "", "Broadcast ready in %d s" % ceili(BROADCAST_COOLDOWN - waited / 1000.0))
 				return
 			last_broadcast[key] = now
 			for other in Net.sessions:
-				tell(other, "global", sender, message, world_of(id))
-			paid.rpc_id(id)
-			print("GLOBAL %s: %s" % [sender, message])
+				tell(other, "global", sender, message, world_of(id), 0, title)
+			if not developer:
+				paid.rpc_id(id)
+			print("GLOBAL %s: %s" % [account, message])
 		"pm":
 			var other = find_peer(target)
 			if other == 0 or other == id:
 				tell(id, "system", "", target + " is not online")
 				return
-			tell(other, "pm_from", sender, message)
-			tell(id, "pm_to", Net.sessions[other].name, message)
+			tell(other, "pm_from", sender, message, "", 0, title)
+			tell(id, "pm_to", Net.social.shown_name(other), message, "", 0, Net.social.shown_rank(other))
 		"announce":
-			if not is_admin(sender):
+			if not is_admin(account):
 				tell(id, "system", "", "Only admins can make announcements")
 				return
 			for other in Net.sessions:
 				tell(other, "announce", "", message)
-			print("ANNOUNCE %s: %s" % [sender, message])
+			print("ANNOUNCE %s: %s" % [account, message])
 
 # "entered" and "left" messages. Invisible staff send neither
 func watch_worlds():
@@ -147,7 +152,7 @@ func watch_worlds():
 				continue      # just turned invisible: say nothing
 			for other in peers_in(old[1]):
 				if other != id:
-					tell(other, "left", old[0])
+					tell(other, "left", old[0], "", "", 0, old[2])
 	for id in Net.sessions:
 		var world_name = world_of(id)
 		if world_name == "" or (where.has(id) and not Net.social.is_hidden(id)):
@@ -161,10 +166,10 @@ func watch_worlds():
 			tell(id, "welcome", "", str(here.size() - 1), world_name)
 		if unseen:
 			continue
-		where[id] = [Net.sessions[id].name, world_name]
+		where[id] = [Net.social.shown_name(id), world_name, Net.social.shown_rank(id)]
 		for other in here:
 			if other != id:
-				tell(other, "entered", Net.sessions[id].name)
+				tell(other, "entered", where[id][0], "", "", 0, where[id][2])
 	for id in welcomed.keys():
 		if not Net.sessions.has(id) or world_of(id) != welcomed[id]:
 			welcomed.erase(id)
@@ -181,8 +186,8 @@ func pong(sent: int):
 	ping_label.text = "Ping %d ms" % (Time.get_ticks_msec() - sent)
 
 @rpc("authority", "call_remote", "reliable")
-func deliver(kind: String, who: String, text: String, place: String, peer: int):
-	add_line(kind, format(kind, who, text, place))
+func deliver(kind: String, who: String, text: String, place: String, peer: int, title: int):
+	add_line(kind, format(kind, who, text, place, title))
 	if kind == "announce":
 		banner.text = "ANNOUNCEMENT\n" + text
 		announce_timer = 8.0
@@ -196,28 +201,29 @@ static func safe(text):
 static func paint(color, text):
 	return "[color=#%s]%s[/color]" % [color, text]
 
-func format(kind, who, text, place):
+func format(kind, who, text, place, title = 0):
 	var name_tag = safe(who)
+	var staff_tag = paint(Titles.style(title).color, "[b]@%s[/b]" % name_tag) if title > 0 else ""
 	var message = safe(text)
 	var world_tag = "[lb]" + safe(place.to_upper()) + "]"
 	match kind:
 		"world":
-			return paint("7dff8a", name_tag) + paint("8fa9c4", ": ") + message
+			return (staff_tag if title > 0 else paint("7dff8a", name_tag)) + paint("8fa9c4", ": ") + message
 		"global":
-			var from = paint("ffa53d", "Global message from ") + paint("ffffff", name_tag)
+			var from = paint("ffa53d", "Global message from ") + (staff_tag if title > 0 else paint("ffffff", name_tag))
 			if place != "":
 				from += paint("ffa53d", " in ") + paint("5fd8ff", world_tag)
 			return from + paint("ffa53d", ": ") + paint("ffd23f", message)
 		"pm_from":
-			return paint("e79bff", "From " + name_tag + ": ") + message
+			return paint("e79bff", "From ") + (staff_tag if title > 0 else paint("e79bff", name_tag)) + paint("e79bff", ": ") + message
 		"pm_to":
-			return paint("b98ad6", "To " + name_tag + ": ") + message
+			return paint("b98ad6", "To ") + (staff_tag if title > 0 else paint("b98ad6", name_tag)) + paint("b98ad6", ": ") + message
 		"welcome":
 			var others = "other player is" if text == "1" else "other players are"
 			return paint("ffd23f", "Welcome to ") + paint("5fd8ff", world_tag) + paint("ffd23f", "! ") \
 				+ paint("5fd8ff", message) + paint("ffd23f", " %s here." % others)
 		"entered", "left":
-			return paint("ffffff", name_tag) + paint("9fb4c7", " %s the world." % kind)
+			return (staff_tag if title > 0 else paint("ffffff", name_tag)) + paint("9fb4c7", " %s the world." % kind)
 		"announce":
 			return paint("ff5c5c", "Announcement: ") + paint("ffd9d9", message)
 	return paint("9fe3f5", message)
@@ -292,9 +298,9 @@ func send(text):
 		message = message.substr(10)
 	elif message.begins_with("/"):
 		if not Net.social.command(message):
-			add_line("system", format("system", "", "Commands: /w name, /who name, /friends. Staff: /mod /invis /mute /kick /ban /goto", ""))
+			add_line("system", format("system", "", "Commands: /w name, /who name, /friends. Staff: /mod /invis /disguise /mute /kick /ban /goto", ""))
 		return
-	if kind == "global" and Save.gems < BROADCAST_COST:
+	if kind == "global" and Save.gems < BROADCAST_COST and Net.social.my_rank < Net.social.DEVELOPER:
 		add_line("system", format("system", "", "A global broadcast costs %d gems" % BROADCAST_COST, ""))
 		return
 	say.rpc_id(1, kind, message, target)

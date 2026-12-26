@@ -78,6 +78,9 @@ func request(data: Dictionary):
 		if time - punch_times.get(id, 0) < 150:
 			return
 		punch_times[id] = time
+	if kind == "punch" and Net.social.is_hidden(id):
+		reward.rpc_id(id, {}, "You can't punch while invisible")
+		return
 	var state = worlds[world_name]
 	var here = members(world_name)
 	var others = []
@@ -87,12 +90,13 @@ func request(data: Dictionary):
 		for other in here:
 			if Net.players.has(other) and Net.players[other].world == world_name:
 				others.append(Net.players[other].at)
-	var result = state.act(Net.sessions[id].name.to_lower(), data, Net.players[id].at, others)
+	var result = state.act(Net.sessions[id].name.to_lower(), data, Net.players[id].at, others,
+		Net.social.powers(Net.sessions[id].name))
 	if not result.ops.is_empty():
 		for other in here:
 			changes.rpc_id(other, world_name, result.ops, other == id)
 	if result.grant.has("lock_menu"):
-		result.grant.lock_menu = {"access": state.lock.get("access", []), "here": here.keys().filter(func(p): return not Net.social.is_hidden(p)).map(func(p): return here[p]),
+		result.grant.lock_menu = {"access": state.lock.get("access", []), "here": here.keys().filter(func(p): return not Net.social.is_hidden(p) and Net.social.disguise_of(p).is_empty()).map(func(p): return here[p]),
 			"owner": state.owner_name()}
 	if not result.grant.is_empty() or result.toast != "":
 		reward.rpc_id(id, result.grant, result.toast)
@@ -150,7 +154,9 @@ func pickup(world, stack):
 		if world.drops.tiles[cell].has(stack):
 			var key = [cell, stack.item]
 			var time = Time.get_ticks_msec()
-			if time - asked.get(key, -1000) < 600:
+			# the server may refuse an untrusted moderator: ask (and be told) less often
+			var wait = 4000 if Net.social.my_rank == Net.social.MODERATOR and not Net.social.trusted else 600
+			if time - asked.get(key, -wait) < wait:
 				return
 			var want = stack.count if stack.item == "gem" else mini(stack.count, Save.room(stack.item))
 			if want > 0:
@@ -291,7 +297,7 @@ func reward(grant: Dictionary, message: String):
 		Save.add_item(item, grant.items[item])
 	if grant.has("gems"):
 		Save.add_gems(grant.gems)
-	if grant.has("remove_key"):
+	if grant.has("remove_key") and Save.inventory.has(grant.remove_key):
 		Save.remove_item(grant.remove_key, Save.inventory.get(grant.remove_key, 0))
 	var level_up = ""
 	if grant.has("xp"):

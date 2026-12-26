@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const Titles = preload("res://titles.gd")
+
 const SPEED = 120.0
 const JUMP_VELOCITY = -320.0
 const GRAVITY = 900.0
@@ -250,19 +252,14 @@ func change_zoom(factor):
 # ---------- NAME TAG (IGN) AND HEALTH BAR ----------
 
 var ign = "Myth"
-var name_tag: Label
+var name_tag                  # titles.gd
 var health_bar: ProgressBar
 
 func make_overhead_ui():
-	name_tag = Label.new()
-	name_tag.size = Vector2(240, 28)
+	name_tag = Titles.new()
 	name_tag.scale = Vector2(0.5, 0.5)
-	name_tag.position = Vector2(-60, -36)
+	name_tag.position = Vector2(0, -36)
 	name_tag.z_index = 10
-	name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_tag.add_theme_font_size_override("font_size", 20)
-	name_tag.add_theme_constant_override("outline_size", 6)
-	name_tag.add_theme_color_override("font_outline_color", Color.BLACK)
 	add_child(name_tag)
 	set_ign(ign)
 	health_bar = ProgressBar.new()
@@ -280,8 +277,12 @@ func make_overhead_ui():
 	update_health_bar()
 
 func set_ign(value):
+	set_title(value, name_tag.rank)
+
+# Name plus staff rank (0 = no title)
+func set_title(value, rank):
 	ign = value
-	name_tag.text = value
+	name_tag.setup(value, rank)
 
 func update_health_bar():
 	health_bar.value = health
