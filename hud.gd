@@ -170,16 +170,21 @@ func make_menu():
 	root.add_child(button)
 
 	menu_panel = PanelContainer.new()
-	anchor(menu_panel, 1.0, 0.0, Rect2(-218, 52, 210, 0))
+	anchor(menu_panel, 1.0, 0.0, Rect2(-288, 52, 280, 0))
 	menu_panel.visible = false
 	root.add_child(menu_panel)
 	var list = VBoxContainer.new()
 	menu_panel.add_child(list)
 	list.add_child(make_label("CURRENT WORLD", 10))
 	list.add_child(make_label(Save.world_name.to_upper(), 18))
+	var grid = GridContainer.new()
+	grid.columns = 2
+	list.add_child(grid)
 	for entry in [["Respawn", respawn], ["Player Info", null], ["Shop", open_shop],
-			["Recipes", open_recipes], ["Skills", open_skills], ["Help", open_help], ["Settings", open_settings], ["Leave World", world.leave_world]]:
-		list.add_child(make_button(entry[0] if entry[1] else entry[0] + " (soon)", entry[1]))
+			["Recipes", open_recipes], ["Skills", open_skills], ["Help", open_help], ["Settings", open_settings], ["Friends", func(): Net.social.open_friends()], ["Leave World", world.leave_world]]:
+		var item = make_button(entry[0], entry[1])
+		item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(item)
 
 func toggle_menu():
 	close_popup()
@@ -241,7 +246,7 @@ func open_shop():
 	list.add_child(make_label("You have %d gems, %d Diamond Cubes"
 		% [world.gems, world.inventory.get("diamond_block", 0)]))
 	var view = ScrollContainer.new()
-	view.custom_minimum_size = Vector2(380, 240)
+	view.custom_minimum_size = Vector2(380, 210)
 	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list.add_child(view)
 	var rows = VBoxContainer.new()
@@ -274,7 +279,7 @@ func open_recipes():
 	recipe_search.placeholder_text = "Search..."
 	list.add_child(recipe_search)
 	var view = ScrollContainer.new()
-	view.custom_minimum_size = Vector2(460, 240)
+	view.custom_minimum_size = Vector2(460, 200)
 	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list.add_child(view)
 	var rows = VBoxContainer.new()
@@ -320,7 +325,7 @@ func open_skills(track = "farming", scrolled = 0):
 		header += "   Points: %d" % Skills.fishing_points()
 	list.add_child(make_label(header))
 	var view = ScrollContainer.new()
-	view.custom_minimum_size = Vector2(380, 260)
+	view.custom_minimum_size = Vector2(380, 170)
 	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list.add_child(view)
 	var rows = VBoxContainer.new()
@@ -527,7 +532,7 @@ func close_popup():
 func typing():
 	return search.has_focus() or (is_instance_valid(recipe_search) and recipe_search.has_focus()) \
 		or (is_instance_valid(amount_box) and amount_box.has_focus()) \
-		or (staff != null and staff.typing())
+		or (staff != null and staff.typing()) or Net.chat.typing() or Net.social.typing()
 
 # ---------- dropping items ----------
 
@@ -748,7 +753,7 @@ func show_catch(catch):
 	var parts = make_window("You found a material!" if material else "You caught a fish!", false)
 	catch_popup = parts[0]
 	var list = parts[1]
-	var picture = make_picture(Vector2.ZERO, Vector2(96, 96))
+	var picture = make_picture(Vector2.ZERO, Vector2(56, 56))
 	picture.texture = sprite(catch.species)
 	list.add_child(picture)
 	var lines = [Items.title(catch.species), "Added to your inventory"]
@@ -764,8 +769,9 @@ func show_catch(catch):
 	lines.append("+%d XP" % catch.xp)
 	if catch.get("bonus_gems", 0) > 0:
 		lines.append("+%d bonus gems" % catch.bonus_gems)
+	list.add_theme_constant_override("separation", 2)
 	for line in lines:
-		var label = make_label(line, 16)
+		var label = make_label(line, 13)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		list.add_child(label)
 	var row = HBoxContainer.new()

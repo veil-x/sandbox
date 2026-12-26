@@ -74,6 +74,15 @@ func save_world(name, data):
 func world_count():
 	return rows("SELECT COUNT(*) AS total FROM worlds")[0].total
 
+# ---------- SAVED LISTS (friends, bans, reports) ----------
+
+func load_value(key, fallback):
+	var found = rows("SELECT value FROM meta WHERE key = ?", [key])
+	return fallback if found.is_empty() else JSON.parse_string(found[0].value)
+
+func store_value(key, value):
+	rows("INSERT OR REPLACE INTO meta VALUES (?, ?)", [key, JSON.stringify(value)])
+
 # ---------- BACKUPS ----------
 
 func backup():

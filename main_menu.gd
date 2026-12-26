@@ -24,10 +24,10 @@ func _ready():
 	add_child(center)
 	var page = VBoxContainer.new()
 	page.custom_minimum_size = Vector2(460, 0)
-	page.add_theme_constant_override("separation", 10)
+	page.add_theme_constant_override("separation", 6)
 	center.add_child(page)
 
-	var title = make_label("NOVARIA", 40)
+	var title = make_label("NOVARIA", 26)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
 
@@ -80,7 +80,7 @@ func make_column(parent, title):
 	panel.add_child(box)
 	box.add_child(make_label(title, 16))
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size.y = 180
+	scroll.custom_minimum_size.y = 100
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	var list = VBoxContainer.new()
@@ -155,12 +155,19 @@ func open_shop(note = ""):
 	var list = open_window("Shop")
 	list.add_child(make_label("You have %d gems, %d Diamond Cubes"
 		% [Save.gems, Save.inventory.get("diamond_block", 0)]))
+	var view = ScrollContainer.new()
+	view.custom_minimum_size = Vector2(360, 220)
+	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list.add_child(view)
+	var rows = VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	view.add_child(rows)
 	for entry in Items.SHOP:
 		var amount = "%dx " % entry.count if entry.count > 1 else ""
 		var button = make_button("%s%s: %s" % [amount, Items.title(entry.item), Items.price_text(entry)],
 			buy.bind(entry))
 		button.disabled = not Save.can_afford(entry)
-		list.add_child(button)
+		rows.add_child(button)
 	if note != "":
 		list.add_child(make_label(note, 13))
 

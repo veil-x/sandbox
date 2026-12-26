@@ -92,7 +92,7 @@ func request(data: Dictionary):
 		for other in here:
 			changes.rpc_id(other, world_name, result.ops, other == id)
 	if result.grant.has("lock_menu"):
-		result.grant.lock_menu = {"access": state.lock.get("access", []), "here": here.values(),
+		result.grant.lock_menu = {"access": state.lock.get("access", []), "here": here.keys().filter(func(p): return not Net.social.is_hidden(p)).map(func(p): return here[p]),
 			"owner": state.owner_name()}
 	if not result.grant.is_empty() or result.toast != "":
 		reward.rpc_id(id, result.grant, result.toast)
@@ -310,7 +310,13 @@ func reward(grant: Dictionary, message: String):
 
 func lock_window(world, info):
 	var hud = world.hud
-	var list = hud.open_window("World Lock")
+	var view = ScrollContainer.new()
+	view.custom_minimum_size = Vector2(300, 220)
+	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hud.open_window("World Lock").add_child(view)
+	var list = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	view.add_child(list)
 	list.add_child(hud.make_label("Owner: " + info.owner.to_upper()))
 	var key = "world_key_" + Save.world_name
 	if Save.inventory.get(key, 0) > 0:

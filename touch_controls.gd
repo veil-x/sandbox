@@ -108,7 +108,7 @@ func release_all():
 # Hide the buttons while a window, menu, the inventory or the reeling screen is open
 func _process(_delta):
 	var hud = world.hud
-	var shown = not (hud.window or hud.catch_popup or hud.menu_open() or hud.target_lift > 0 \
+	var shown = not (hud.window or hud.catch_popup or hud.menu_open() or Net.chat.is_open() or Net.social.is_open() or hud.target_lift > 0 \
 		or world.fishing.state in ["game", "result"])
 	if shown != visible:
 		visible = shown

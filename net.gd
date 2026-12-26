@@ -10,13 +10,15 @@ const PORT = 8910
 const LOGIN_SECONDS = 10.0      # connections that never sign in are dropped
 const BACKUP_SECONDS = 3600.0
 const WORLD_BYTES = 4000000    # largest world a client will unpack
-const PROTOCOL = 3             # raise when the messages below change
+const PROTOCOL = 5             # raise when the messages below change
 const SEND_EVERY = 1.0 / 15.0
 const MENU_SCENE = "res://main_menu.tscn"
 const WORLD_SCENE = "res://main.tscn"
 const SHEET = "res://sprites/character_sheet.png"
 
 var actions                    # online.gd
+var chat                       # chat.gd
+var social                     # social.gd
 var mode = "off"               # off, client, server
 var my_name = "Myth"
 var players = {}               # server only: peer id -> what that player last reported
@@ -28,7 +30,7 @@ var wanted_world = ""          # client only: the world we asked for
 
 # server only
 var db
-var config = {"port": PORT, "max_players": 32, "max_worlds": 200, "join_code": ""}
+var config = {"port": PORT, "max_players": 32, "max_worlds": 200, "join_code": "", "admins": "", "mods": ""}
 var sessions = {}              # peer id -> {"name", "world"} for signed-in players
 var waiting = {}               # peer id -> seconds left to sign in
 var backup_timer = BACKUP_SECONDS
@@ -48,6 +50,12 @@ func _ready():
 	actions = load("res://online.gd").new()
 	actions.name = "Actions"
 	add_child(actions)
+	chat = load("res://chat.gd").new()
+	chat.name = "Chat"
+	add_child(chat)
+	social = load("res://social.gd").new()
+	social.name = "Social"
+	add_child(social)
 	multiplayer.connected_to_server.connect(sign_in)
 	multiplayer.connection_failed.connect(func(): stop("Could not connect"))
 	multiplayer.server_disconnected.connect(func(): stop("Server closed the connection"))
@@ -206,6 +214,8 @@ func login(version: int, account: String, password: String, code: String):
 	else:
 		db.create_account(account, password)
 	if problem == "":
+		problem = social.account_ban(account)
+	if problem == "":
 		sessions[id] = {"name": account, "world": ""}
 		print(account + " signed in")
 		login_result.rpc_id(id, true, "Signed in. Join a world")
@@ -230,6 +240,8 @@ func ask_world(world_name: String):
 	if mode != "server" or not sessions.has(id):
 		return
 	if not RegEx.create_from_string("^[a-z0-9]{1,16}$").search(world_name):
+		return
+	if social.refuse_entry(id, world_name):
 		return
 	var data = actions.open_world(world_name, sessions[id].name)
 	if data.is_empty():
@@ -292,7 +304,7 @@ func store(id, state):
 
 func others_in(world_name, except_id):
 	return players.values().filter(func(p):
-		return world_name != "" and p.world == world_name and p.id != except_id)
+		return world_name != "" and p.world == world_name and p.id != except_id and not social.is_hidden(p.id))
 
 # ---------- EVERY FRAME ----------
 

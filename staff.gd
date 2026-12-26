@@ -17,6 +17,8 @@ const COMMANDS = {
 	"fly": [MODERATOR, "fly"],
 	"noclip": [MODERATOR, "noclip"],
 	"god": [MODERATOR, "god"],
+	"invis": [MODERATOR, "invis  (online)"],
+	"mod": [MODERATOR, "mod  (online mod tools)"],
 	"give": [DEVELOPER, "give dirt_seed 50"],
 	"gems": [DEVELOPER, "gems 5000  (negative removes)"],
 	"level": [DEVELOPER, "level fishing 20"],
@@ -33,6 +35,7 @@ const COMMANDS = {
 
 var world
 var rank = TEST_RANK
+var applied_rank = TEST_RANK
 var open_button: Button
 var panel: PanelContainer
 var box: LineEdit
@@ -62,6 +65,12 @@ func _ready():
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
 		toggles[id] = button
+	var extra = HBoxContainer.new()
+	list.add_child(extra)
+	for id in ["invis", "mod"]:
+		var button = make_button("Invisible" if id == "invis" else "Mod Tools", run.bind(id))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		extra.add_child(button)
 	box = LineEdit.new()
 	box.placeholder_text = "Command (try: help)"
 	box.text_submitted.connect(submit)
@@ -104,7 +113,7 @@ func toggle_panel():
 # The / key opens the panel and starts typing
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo \
-			and event.keycode == KEY_SLASH and TEST_RANK >= MODERATOR:
+			and event.keycode == KEY_SLASH and rank >= MODERATOR:
 		panel.visible = true
 		box.grab_focus()
 		get_viewport().set_input_as_handled()
@@ -132,7 +141,7 @@ func run(text):
 		say("Unknown command. Try: help")
 		return
 	# "rank" checks your real rank, so you can always switch back
-	var allowed = TEST_RANK if command == "rank" else rank
+	var allowed = TEST_RANK if command == "rank" and Save.online_world.is_empty() else rank
 	if allowed < COMMANDS[command][0]:
 		say("Your rank can't use this")
 		return
@@ -171,6 +180,38 @@ func do_god(_args):
 		player().health = player().MAX_HEALTH
 		player().update_health_bar()
 	say("God mode " + ("on" if player().god else "off"))
+
+func do_invis(_args):
+	if Save.online_world.is_empty():
+		say("Invisibility works online")
+		return
+	Net.social.send("invis")
+
+func do_mod(_args):
+	if Save.online_world.is_empty():
+		say("Mod tools work online")
+		return
+	panel.visible = false
+	Net.social.send("tools")
+
+# Offline you keep the test rank. Online only server.cfg counts
+func sync_rank():
+	var wanted = TEST_RANK if Save.online_world.is_empty() else Net.social.my_rank
+	if wanted == applied_rank:
+		return
+	applied_rank = wanted
+	rank = wanted
+	open_button.visible = rank >= MODERATOR
+	if rank < DEVELOPER:
+		world.instant_break = false
+		world.far_reach = false
+		debug_label.visible = false
+	if rank < MODERATOR:
+		panel.visible = false
+		player().fly = false
+		player().noclip = false
+		player().god = false
+	update_toggles()
 
 # ---------- DEVELOPER ----------
 
@@ -320,6 +361,7 @@ func do_rank(args):
 	say("Now acting as " + args[0])
 
 func _process(_delta):
+	sync_rank()
 	if debug_label.visible:
 		var cell = world.ground.local_to_map(world.get_global_mouse_position())
 		var found = []

@@ -396,6 +396,10 @@ func use_selected(point):
 		return
 	var item = hud.selected_item()
 	var cell = ground.local_to_map(point)
+	if item == "wrench" and not Save.online_world.is_empty() and Net.social.wrench(point):
+		mouse_held = false
+		cooldown = max(cooldown, 0.5)
+		return
 	if not Save.online_world.is_empty() and not Items.is_bait(item):
 		Net.actions.use(self, item, point)
 		cooldown = max(cooldown, PUNCH_DELAY)
