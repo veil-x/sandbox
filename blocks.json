@@ -230,7 +230,7 @@
   "swamp_water": {"name": "Swamp Water", "kind": "liquid", "rarity": 0, "color": "#5f7a35"},
   "abyss_water": {"name": "Abyss Water", "kind": "liquid", "rarity": 0, "color": "#352a6b"},
   "cloud_water": {"name": "Cloud Water", "kind": "liquid", "rarity": 0, "color": "#cfe4ff"},
-  "world_lock": {"name": "World Lock", "kind": "decor", "rarity": 0, "color": "#ffd23f"}
+  "world_lock": {"name": "World Lock", "kind": "solid", "rarity": 0, "color": "#ffd23f"}
  },
  "recipes": [
   ["guardian_statue", "wood", "mannequin"],

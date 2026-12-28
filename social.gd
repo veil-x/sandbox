@@ -285,7 +285,9 @@ func options(id, target):
 	if same:
 		list.append(["trade", "Trade"])
 	if same and (staff or local):
-		list.append_array([["pull", "Pull to me"], ["kick", "Kick to door"], ["worldban", "World ban"]])
+		list.append_array([["pull", "Pull to me"], ["kick", "Kick to door"]])
+		if staff or is_owner(who, here):
+			list.append(["worldban", "World ban"])
 	if staff:
 		if other != 0 and not same and world_of(other) != "" and world_of(other) != here:
 			list.append(["goto", "Go to them"])
@@ -320,7 +322,9 @@ func send_disguise_card(id, account):
 	var same = here != "" and world_of(other) == here and not is_hidden(other)
 	var list = [["friend", "Add friend"], ["message", "Private message"]]
 	if same and has_rights(who, here):
-		list.append_array([["pull", "Pull to me"], ["kick", "Kick to door"], ["worldban", "World ban"]])
+		list.append_array([["pull", "Pull to me"], ["kick", "Kick to door"]])
+		if rank_of(who) >= MODERATOR or is_owner(who, here):
+			list.append(["worldban", "World ban"])
 	list.append(["report", "Report"])
 	var secret = "Disguised staff: " + account if rank_of(who) >= MODERATOR else ""
 	order.rpc_id(id, "card", {"name": fake.name, "where": "In " + here.to_upper() if same else "Online",
@@ -434,7 +438,7 @@ func act(action: String, target: String, extra: String):
 			tell(other, me + " kicked you to the door")
 			note(me, "kicked %s in %s" % [target, here])
 		"worldban":
-			var ban = read_ban(extra)
+			var ban = read_ban(extra) if rank_of(who) >= MODERATOR else {"seconds": 3600, "reason": "Banned by the world owner"}
 			if ban.is_empty():
 				tell(id, "A ban needs a length and a reason")
 				return
@@ -470,7 +474,7 @@ func act(action: String, target: String, extra: String):
 				disconnect_player(other, "You are banned %s. Reason: %s" % [length, ban.reason])
 			# everyone hears about it
 			for peer in Net.sessions:
-				Net.chat.tell(peer, "announce", "", "%s was banned %s. Reason: %s" % [target, length, ban.reason])
+				Net.chat.tell(peer, "system", "", "%s was banned for breaking the rules." % target)
 			note(me, "banned %s %s: %s" % [target, length, ban.reason])
 		"unban":
 			set_ban("bans", target, 0)
@@ -511,8 +515,9 @@ func act_on_disguise(id, action, account, extra):
 				order.rpc_id(other, "respawn", null)
 				tell(other, me + " kicked you to the door")
 		"worldban":
-			var ban = read_ban(extra)
-			if allowed and not ban.is_empty():
+			var staff = rank_of(me) >= MODERATOR
+			var ban = read_ban(extra) if staff else {"seconds": 3600}
+			if allowed and (staff or is_owner(me.to_lower(), here)) and not ban.is_empty():
 				remove_from_world(other, "%s removed you from %s" % [me, here.to_upper()])
 				tell(id, "%s is banned from this world %s" % [fake, length_text(ban.seconds)])
 		_:
@@ -733,26 +738,13 @@ func window(title):
 		Save.world.hud.close_menu()
 		Save.world.hud.close_window()
 	shade = ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.45)
+	shade.color = Color(0, 0, 0, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(shade)
-	var center = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	var panel = PanelContainer.new()
-	center.add_child(panel)
-	var outer = VBoxContainer.new()
-	panel.add_child(outer)
-	var heading = HBoxContainer.new()
-	outer.add_child(heading)
-	heading.add_child(make_label(title, 20))
-	var x = make_button("X", close)
-	x.size_flags_horizontal = Control.SIZE_SHRINK_END
-	heading.add_child(x)
 	var view = ScrollContainer.new()
-	view.custom_minimum_size = Vector2(360, 240)
+	view.custom_minimum_size = Vector2(360, 230)
 	view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer.add_child(view)
+	UI.frame(shade, title, close).add_child(view)
 	var list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view.add_child(list)
@@ -813,6 +805,14 @@ func text_box(list, hint, text = "", length = 120):
 
 # Length and reason for a ban
 func ask_ban(action, target):
+	if action == "worldban" and my_rank < MODERATOR:     # owners: always 1 hour
+		var confirm = window("World ban " + target)
+		confirm.add_child(make_label("Ban %s from this world for 1 hour?" % target))
+		confirm.add_child(make_button("Ban for 1 hour", func():
+			send("worldban", target)
+			close()))
+		confirm.add_child(make_button("Cancel", close))
+		return
 	var list = window(("Ban " if action == "ban" else "World ban ") + target)
 	list.add_child(make_label("Reason (the player sees it)"))
 	var reason = text_box(list, "Why?")
@@ -955,7 +955,7 @@ func _process(delta):
 		invisible = false
 		go_to = ""
 	var world = Net.in_world()
-	friends_button.visible = connected and not world
+	friends_button.visible = false
 	if world:     # faded while invisible
 		var player = Save.world.get_node("Player")
 		player.modulate.a = 0.4 if invisible else 1.0

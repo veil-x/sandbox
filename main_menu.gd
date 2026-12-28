@@ -30,7 +30,7 @@ func _ready():
 	var page = VBoxContainer.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	page.offset_left = 8
-	page.offset_right = -134
+	page.offset_right = -8
 	page.offset_top = 28
 	page.offset_bottom = -8
 	page.add_theme_constant_override("separation", 6)
@@ -212,24 +212,10 @@ func join(text):
 func open_window(title):
 	close_window()
 	overlay = ColorRect.new()
-	overlay.color = Color(0, 0, 0, 0.45)
+	overlay.color = Color(0, 0, 0, 0.55)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
-	var center = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(center)
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size.x = 380
-	center.add_child(panel)
-	var list = VBoxContainer.new()
-	panel.add_child(list)
-	var heading = HBoxContainer.new()
-	list.add_child(heading)
-	var label = make_label(title, 20)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(label)
-	heading.add_child(make_button("X", close_window))
-	return list
+	return UI.frame(overlay, title, close_window)
 
 func close_window():
 	if overlay:

@@ -31,6 +31,7 @@ const SIDES = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 var farm
 var grid: Node2D
+var marks: Node2D      # wrench icons
 var boxes
 var weather
 var fishing
@@ -207,7 +208,7 @@ func update_shape(layer, cell):
 		var other = layer.get_cell_source_id(cell + sides[i])
 		if other != -1 and MERGE.get(BLOCKS[other]) == MERGE[block]:
 			shape += 1 << i
-	if block == "dirt" and (not is_empty(ground, cell + Vector2i.UP) or water_at(cell + Vector2i.UP) != ""):
+	if block == "dirt" and (cell.y > SURFACE or not is_empty(ground, cell + Vector2i.UP) or water_at(cell + Vector2i.UP) != ""):
 		shape |= 1    # covered, so no grass on top
 	layer.set_cell(cell, id, Vector2i(shape, 0))
 
@@ -765,9 +766,13 @@ func make_farm():
 	farm.z_index = -2
 	add_child(farm)
 	grid = Node2D.new()
-	grid.z_index = 5
+	grid.z_index = -1     # over the blocks, behind the players
 	grid.draw.connect(draw_grid)
 	add_child(grid)
+	marks = Node2D.new()
+	marks.z_index = 9
+	marks.draw.connect(draw_marks)
+	add_child(marks)
 
 func plant(item, cell):
 	var floor_below = not is_empty(ground, cell + Vector2i.DOWN)
@@ -799,6 +804,7 @@ func gain_xp(track, amount):
 # Shows the card for the tree or tackle box you are standing at
 func update_farm_ui():
 	grid.queue_redraw()
+	marks.queue_redraw()
 	var here = ground.local_to_map($Player.position)
 	for cell in [here, here + Vector2i.DOWN]:
 		if boxes.placed.has(cell):
@@ -828,13 +834,28 @@ func draw_grid():
 	for dx in range(-REACH, REACH + 1):
 		for dy in range(-REACH, REACH + 1):
 			var cell = here + Vector2i(dx, dy)
-			var box = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE))
 			var allowed = can_place(item, cell)
-			if allowed:
-				grid.draw_rect(box, Color(0.3, 1.0, 0.4, 0.2))
-			grid.draw_rect(box, Color(1, 1, 1, 0.3), false, 1.0)
+			var color = Color(0.4, 1.0, 0.5, 0.16) if allowed else Color(1, 1, 1, 0.06)
 			if cell == mouse:
-				grid.draw_rect(box, Color.GREEN if allowed else Color.RED, false, 2.0)
+				color = Color(0.4, 1.0, 0.5, 0.32) if allowed else Color(1.0, 0.3, 0.3, 0.28)
+			grid.draw_rect(Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(-2), color)
+
+# A small wrench on everything the Wrench works on
+func draw_marks():
+	if hud.selected_item() != "wrench" or $Player.is_dead:
+		return
+	var spots = []
+	for cell in weather.machines:
+		spots.append(ground.map_to_local(cell))
+	for cell in ground.get_used_cells_by_id(BLOCKS.find("world_lock")):
+		spots.append(ground.map_to_local(cell))
+	for avatar in Net.avatars.values():
+		if is_instance_valid(avatar) and avatar.visible:
+			spots.append(avatar.position)
+	var icon = hud.sprite("icon_wrench")
+	for at in spots:
+		marks.draw_circle(at + Vector2(9, -9), 8.0, Color(0, 0, 0, 0.55))
+		marks.draw_texture_rect(icon, Rect2(at + Vector2(3, -15), Vector2(12, 12)), false)
 
 # ---------- SPAWN DOOR ----------
 

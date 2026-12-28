@@ -58,6 +58,12 @@ func load_data(data):
 			drops[cell] = []
 		drops[cell].append([d[2], int(d[3]), bool(d[4])])
 	lock = data.get("lock", {})
+	if not lock.is_empty():     # older locks were walk-through: make them solid
+		var at = Vector2i(int(lock.x), int(lock.y))
+		if layers.decoration.get(at, "") == "world_lock" and not layers.ground.has(at):
+			layers.decoration.erase(at)
+			layers.ground[at] = "world_lock"
+			dirty = true
 
 func to_data():
 	var data = {"door": [door.x, door.y], "trees": [], "boxes": [], "drops": [], "lock": lock,
@@ -270,7 +276,7 @@ func punch_box(who, cell, request):
 	toast = "Bait dropped"
 
 func wrench(who, cell):
-	if layers.decoration.get(cell, "") == "world_lock":
+	if "world_lock" in [layers.decoration.get(cell, ""), layers.ground.get(cell, "")]:
 		if is_boss(who):
 			grant.lock_menu = true
 		else:

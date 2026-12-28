@@ -25,7 +25,13 @@ var where = {}              # peer id -> [name, world]
 var welcomed = {}           # peer id -> world they were welcomed to
 var recent = {}             # account -> last few messages, attached to reports
 # game
-var global_mode = false
+var shift = 0.0             # sideways position of the drawer
+var open_at = float(PANEL_H) # where the drawer was left
+var press_shift = 0.0
+var input_row: HBoxContainer
+var drawer_list: VBoxContainer
+var send_global: Button
+var close_button: Button
 var ping_timer = 0.0
 var announce_timer = 0.0
 var lift = 0.0              # 0 = closed, PANEL_H = fully open
@@ -280,11 +286,11 @@ func paid():
 		Save.world.hud.refresh()
 
 # What happens when you press Send. "/w name text" is private
-func send(text):
+func send(text, everyone = false):
 	var message = clean(text)
 	if message == "" or not Net.logged_in:
 		return
-	var kind = "global" if global_mode else "world"
+	var kind = "global" if everyone else "world"
 	var target = ""
 	if message.begins_with("/w "):
 		var parts = message.split(" ", false, 2)
@@ -359,17 +365,11 @@ func make_ui():
 	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_theme_constant_override("separation", 2)
 	scroll.add_child(lines)
-	var bottom = HBoxContainer.new()
-	list.add_child(bottom)
-	var hint = make_button("Press Enter or tap here to chat", open_strip)
-	hint.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for state in ["normal", "hover", "pressed"]:
-		hint.add_theme_stylebox_override(state, UI.box(UI.BORDER, UI.SLOT, 8, 2))
-	bottom.add_child(hint)
+	drawer_list = list
 	ping_label = Label.new()
-	ping_label.add_theme_font_size_override("font_size", 12)
-	bottom.add_child(ping_label)
+	ping_label.add_theme_font_size_override("font_size", 11)
+	ping_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	list.add_child(ping_label)
 
 	tab = Panel.new()
 	tab.gui_input.connect(on_tab)
@@ -385,23 +385,25 @@ func make_ui():
 	strip.offset_top = 30
 	strip.visible = false
 	root.add_child(strip)
-	var row = HBoxContainer.new()
-	strip.add_child(row)
-	mode_button = make_button("", func():
-		global_mode = not global_mode
-		update_mode())
-	row.add_child(mode_button)
+	input_row = HBoxContainer.new()
+	strip.add_child(input_row)
 	box = LineEdit.new()
 	box.max_length = MAX_LENGTH + 24
+	box.placeholder_text = "Say something...  /w name"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.text_submitted.connect(submit)
+	box.text_changed.connect(func(_text): reset_broadcast())
 	box.gui_input.connect(func(event):
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			close_strip()
 			box.accept_event())
-	row.add_child(box)
-	row.add_child(make_button("Send", func(): submit(box.text)))
-	row.add_child(make_button("X", close_strip))
+	input_row.add_child(box)
+	input_row.add_child(make_button("Send", func(): submit(box.text)))
+	send_global = make_button("", broadcast)
+	send_global.visible = false
+	input_row.add_child(send_global)
+	close_button = make_button("X", close_strip)
+	input_row.add_child(close_button)
 
 	banner = Label.new()
 	top_center(banner, 400)
@@ -413,25 +415,47 @@ func make_ui():
 	banner.add_theme_stylebox_override("normal", UI.box(UI.DARK, UI.YELLOW))
 	banner.visible = false
 	root.add_child(banner)
-	update_mode()
+	reset_broadcast()
 	place_drawer()
 
-func update_mode():
-	mode_button.text = "GLOBAL %d" % BROADCAST_COST if global_mode else "WORLD"
-	box.placeholder_text = "Message everyone..." if global_mode else "Say something...  /w name"
-
 func open_strip():
-	strip.visible = true
+	strip.visible = target_lift <= 0     # an open drawer has its own input
 	box.grab_focus()
 
 func close_strip():
 	box.clear()
 	box.release_focus()
 	strip.visible = false
+	reset_broadcast()
 
 func submit(text):
 	send(text)
 	close_strip()
+
+# Two taps, so gems are never spent by accident
+func broadcast():
+	if box.text.strip_edges() == "":
+		box.placeholder_text = "Type your broadcast first"
+	elif send_global.text != "Confirm?":
+		send_global.text = "Confirm?"
+	else:
+		send(box.text, true)
+		close_strip()
+
+func reset_broadcast():
+	send_global.text = "Broadcast %d" % BROADCAST_COST
+	box.placeholder_text = "Say something...  /w name"
+
+# Moves the input row into the drawer while it is open, and back to the strip
+func dock():
+	var docked = target_lift > 0
+	var home = drawer_list if docked else strip
+	if input_row.get_parent() != home:
+		input_row.reparent(home)
+		if docked and DisplayServer.is_touchscreen_available():
+			drawer_list.move_child(input_row, 0)     # stays above the keyboard
+	send_global.visible = docked
+	close_button.visible = not docked
 
 func add_line(kind, bbcode):
 	var row = HBoxContainer.new()
@@ -467,44 +491,62 @@ func to_bottom():
 	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 
 func set_open(open):
-	target_lift = float(PANEL_H) if open else 0.0
+	target_lift = open_at if open else 0.0
 	if open:
+		strip.visible = false
 		tab_label.modulate = Color.WHITE
 		ping_timer = 0.0
 		if Net.in_world():
 			Save.world.hud.target_lift = 0.0     # close the inventory
 		to_bottom()
+	else:
+		box.release_focus()
+	dock()
 
-# Drag the tab to pull the drawer, or tap it
+# Drag the tab to move the drawer anywhere, tap it to open or close
 func on_tab(event):
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			pressed = true
 			dragging = false
-			press_at = event.global_position.y
+			press_at = event.global_position
 			press_lift = lift
+			press_shift = shift
 		elif pressed:
 			release_tab()
 	elif event is InputEventMouseMotion and pressed:
-		var moved = event.global_position.y - press_at
-		if absf(moved) > DRAG_START:
+		var moved = event.global_position - press_at
+		if moved.length() > DRAG_START:
 			dragging = true
 		if dragging:
-			lift = clampf(press_lift + moved, 0.0, PANEL_H)
+			lift = clampf(press_lift + moved.y, 0.0, root.size.y - TAB_H)
 			target_lift = lift
+			shift = press_shift + moved.x
 
 func release_tab():
 	pressed = false
-	set_open(lift > PANEL_H / 2.0 if dragging else target_lift <= 0.0)
+	if not dragging:
+		set_open(target_lift <= 0.0)
+	elif lift < 40.0:          # pushed back to the top: closed
+		set_open(false)
+	else:
+		open_at = lift         # stays where you left it
+		set_open(true)
 	dragging = false
 
 func place_drawer():
 	var width = minf(440.0, root.size.x - 260.0) if root.size.x > 0 else 380.0
+	var side = maxf(0.0, (root.size.x - width) / 2.0)
+	shift = clampf(shift, -side, side)
 	top_center(drawer, width)
+	drawer.offset_left += shift
+	drawer.offset_right += shift
 	drawer.offset_top = lift - PANEL_H
 	drawer.offset_bottom = lift
 	drawer.visible = lift > 0.0
 	top_center(tab, 110)
+	tab.offset_left += shift
+	tab.offset_right += shift
 	tab.offset_top = lift - 4
 	tab.offset_bottom = lift - 4 + TAB_H
 	tab_label.text = "▲" if target_lift > 0 else "▼"
@@ -524,8 +566,11 @@ func _unhandled_input(event):
 			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		open_strip()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed and strip.visible:
-		close_strip()      # tapped the world
+	elif event is InputEventMouseButton and event.pressed:
+		if strip.visible:
+			close_strip()
+		else:
+			box.release_focus()      # tapped the world
 
 func _process(delta):
 	if Net.mode == "server":
@@ -537,7 +582,7 @@ func _process(delta):
 			lines.remove_child(line)
 			line.queue_free()
 		lift = 0.0
-		target_lift = 0.0
+		set_open(false)
 		close_strip()
 	var covered = false      # another window is using the screen
 	var menu = false
@@ -549,8 +594,8 @@ func _process(delta):
 			set_open(false)
 		if Net.get("here_label"):     # keep it clear of the pull tab
 			Net.here_label.position = Vector2(100, 52)
-	root.visible = connected and not covered
-	if covered and strip.visible:
+	root.visible = connected and not covered and Net.in_world()
+	if not root.visible and strip.visible:
 		close_strip()
 	if not root.visible:
 		return

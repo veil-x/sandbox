@@ -96,6 +96,8 @@ static func add_base_blocks(ground, decoration, background, door):
 	surface_spots.shuffle()
 
 	for id in natural_blocks():
+		if id == "grass":     # only placed on surface dirt
+			continue
 		if present.has(id) and not (id.begins_with("flower") or id == "mushroom"):
 			continue
 		match Blocks.kind(id):

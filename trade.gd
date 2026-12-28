@@ -101,6 +101,8 @@ func request(id, target):
 
 # amount 0 takes the item back. "gem" means gems
 func offer(id, trade, item, amount):
+	if item == "gem":
+		return
 	Net.bags.open(Net.bags.account_of(id))
 	var owned = Save.gems if item == "gem" else int(Save.inventory.get(item, 0))
 	amount = mini(amount, owned)
@@ -288,7 +290,7 @@ func render(fresh = true):
 	if view.locked or view.their_locked:
 		return
 	list.add_child(social.make_label("Add to your offer", 16))
-	var owned = ["gem"] if Save.gems > 0 else []
+	var owned = []
 	owned.append_array(Save.inventory.keys().filter(func(i): return Save.inventory[i] > 0))
 	for item in owned:
 		var have = Save.gems if item == "gem" else Save.inventory[item]

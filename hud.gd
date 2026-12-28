@@ -210,26 +210,10 @@ func respawn():
 # A window in the middle of the screen that blocks the world behind it
 func make_window(title, closable = true):
 	var shade = ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.45)
+	shade.color = Color(0, 0, 0, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(shade)
-	var center = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(320, 0)
-	center.add_child(panel)
-	var list = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 8)
-	panel.add_child(list)
-	var heading = HBoxContainer.new()
-	list.add_child(heading)
-	var label = make_label(title, 20)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(label)
-	if closable:
-		heading.add_child(make_button("X", close_window))
-	return [shade, list]
+	return [shade, UI.frame(shade, title, close_window if closable else Callable())]
 
 func open_window(title):
 	close_menu()
