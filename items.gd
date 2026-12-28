@@ -89,15 +89,17 @@ const WEARABLE = {"bamboo_rod": "hand", "fiberglass_rod": "hand", "carbon_rod": 
 	"titanium_rod": "hand", "mythril_rod": "hand", "starforged_rod": "hand", "test_wings": "back",
 	"brown_hair": "hair", "gold_hair": "hair", "straw_hat": "head", "red_cap": "head", "eye_mask": "mask",
 	"white_shirt": "body", "teal_shirt": "body", "blue_jacket": "jacket", "black_pants": "pants", "red_shoes": "shoes",
-	"gold_necklace": "necklace", "angel_wings": "back", "cat_pet": "pet"}
+	"gold_necklace": "necklace", "angel_wings": "back", "cat_pet": "pet",
+	"seraph_wings": "back"}
 # Slots: hair, head, mask, body, jacket, pants, shoes, hand, necklace, back, pet
-const WINGS = ["test_wings", "angel_wings"]   # back items that give a double jump
+const DEV_ONLY = ["seraph_wings"]     # can't be dropped; only a Developer can wear them
+const WINGS = ["test_wings", "angel_wings", "seraph_wings"]   # back items that give a double jump
 
 const NAMES = {"punch": "Fist", "wrench": "Wrench", "door_mover": "Door Mover",
 	"basic_box": "Basic Tackle Box", "pro_box": "Professional Tackle Box",
 	"normal_bait": "River Bait", "weather_sunset": "Sunset Machine",
 	"weather_night": "Night Machine", "cloud_water": "Cloud Water",
-	"diamond_block": "Diamond Cube"}
+	"diamond_block": "Diamond Cube", "seraph_wings": "Seraph Wings"}
 
 static func title(id):
 	if id.begins_with("world_key_"):

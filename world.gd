@@ -676,6 +676,9 @@ func spawn_drop(item, cell, amount = 1):
 func drop_item(item, amount):
 	if $Player.is_dead or fishing.busy():
 		return
+	if Items.DEV_ONLY.has(item):
+		hud.toast("Developer items can't be dropped")
+		return
 	if item.begins_with("world_key_"):
 		hud.toast("The World Key can't be dropped")
 		return

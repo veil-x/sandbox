@@ -26,7 +26,6 @@ var name_box: LineEdit
 var password_box: LineEdit
 var confirm_box: LineEdit
 var code_box: LineEdit
-var address_box: LineEdit
 var confirm_cell: Control
 var code_cell: Control
 var submit_button: Button
@@ -99,8 +98,6 @@ func problem():
 		return "The passwords don't match"
 	if registering and code_box.text.strip_edges() == "":
 		return "Ask the server owner for the join code"
-	if address_box.text.strip_edges() == "":
-		return "Enter the server address"
 	return ""
 
 func submit():
@@ -111,16 +108,14 @@ func submit():
 		Net.status = wrong
 		return
 	var account = name_box.text.strip_edges()
-	var address = address_box.text.strip_edges()
 	Save.set_setting("account", account)     # the password is never saved
-	Save.set_setting("server", address)
 	Save.save_settings()
 	Net.my_name = account
 	Net.name_box.text = account
 	Net.password_box.text = password_box.text
 	Net.code_box.text = code_box.text if registering else ""
 	Net.registering = registering
-	Net.join_server(address)
+	Net.join_server()
 
 func set_mode(register):
 	registering = register
@@ -207,7 +202,6 @@ func make_ui():
 	var code = field("Join code", "From the server owner")
 	code_box = code[0]
 	code_cell = code[1]
-	address_box = field("Server address", "127.0.0.1")[0]
 	submit_button = make_button("", submit)
 	list.add_child(submit_button)
 	list.add_child(make_button("Play offline", play_offline))
@@ -217,7 +211,6 @@ func make_ui():
 	status_label.add_theme_color_override("font_color", UI.YELLOW)
 	list.add_child(status_label)
 	name_box.text = str(Save.setting("account"))
-	address_box.text = str(Save.setting("server"))
 	set_mode(false)
 
 func _process(delta):

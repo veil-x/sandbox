@@ -10,6 +10,7 @@ const WorldGen = preload("res://world_gen.gd")
 const Wear = preload("res://wear.gd")
 
 const PORT = 8910
+const SERVER_ADDRESS = "analyzing-amazed.tun.ply.gg:10839"  # public alpha server
 const LOGIN_SECONDS = 10.0      # connections that never sign in are dropped
 const BACKUP_SECONDS = 3600.0
 const WORLD_BYTES = 4000000    # largest world a client will unpack
@@ -46,7 +47,6 @@ var layer: CanvasLayer
 var open_button: Button
 var window: PanelContainer
 var name_box: LineEdit
-var address_box: LineEdit
 var password_box: LineEdit
 var code_box: LineEdit
 var status_label: Label
@@ -158,9 +158,9 @@ func start_server():
 # ---------- CLIENT CONNECTING ----------
 
 # "1.2.3.4" or "1.2.3.4:9000"
-func join_server(address):
+func join_server():
 	stop()
-	var parts = address.split(":")
+	var parts = SERVER_ADDRESS.split(":")
 	var port = int(parts[1]) if parts.size() == 2 else PORT
 	var peer = ENetMultiplayerPeer.new()
 	if parts[0] == "" or peer.create_client(parts[0], port) != OK \
@@ -467,11 +467,7 @@ func make_ui():
 	password_box = add_box(list, "", "Password (6 or more)")
 	password_box.secret = true
 	code_box = add_box(list, "", "Join code (first time only)")
-	address_box = add_box(list, "127.0.0.1", "Server address")
-	var row = HBoxContainer.new()
-	list.add_child(row)
-	row.add_child(make_button("Connect", func(): join_server(address_box.text.strip_edges())))
-	row.add_child(make_button("Disconnect", func(): stop()))
+	list.add_child(make_button("Disconnect", func(): stop()))
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	list.add_child(status_label)

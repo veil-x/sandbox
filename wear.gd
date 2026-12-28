@@ -22,13 +22,21 @@ const REACH = {4: Vector2(23, -13), 7: Vector2(-14, -22), 8: Vector2(27, -19),
 const CARRY = Vector2(-20, -23)
 # Icon items: [x, y, scale]
 const SPOTS = {"head": [0.0, -12.0, 1.3], "mask": [4.0, 7.0, 0.85], "necklace": [2.0, 22.0, 0.6],
-	"back": [-11.0, 20.0, 1.4], "pet": [0.0, 0.0, 1.0]}
+	"back": [0.0, 20.0, 1.6], "pet": [0.0, 0.0, 1.0]}
 
 var player           # only your own character
 var outfit = null    # other players: set by net.gd. null = your own equipment
 var layers = {}
 var held             # the rod
 var pet_at = null
+var wing_state = ""
+var wing_time = 0.0
+var last_speed = 0.0
+
+# Animated wings: <id>_flap.png holds 5 drawings of 80x80:
+# 0 resting, 1 lifted, 2 return, 3 rising, 4 spread open
+const FLAP_SIZE = Vector2i(80, 80)
+const FLAP_AT = Vector2(0, 20)           # joint, centred between the shoulders
 
 static var pictures = {}
 
@@ -73,6 +81,13 @@ func _process(delta):
 		sprite.scale = Vector2.ONE
 		sprite.position = Vector2.ZERO
 		sprite.frame = 0
+		var flap_path = "res://sprites/char/" + id + "_flap.png"
+		if slot == "back" and ResourceLoader.exists(flap_path):
+			sprite.texture = load(flap_path)
+			sprite.hframes = sprite.texture.get_width() / FLAP_SIZE.x
+			sprite.frame = wing_frame(frame, delta)
+			sprite.position = Vector2(FLAP_AT.x * side, FLAP_AT.y + HEAD_Y[frame])
+			continue
 		var path = "res://sprites/char/" + id + ".png"
 		if ResourceLoader.exists(path):
 			sprite.texture = load(path)
@@ -95,6 +110,31 @@ func _process(delta):
 			var flap = absf(sin(time * (14.0 if frame in [6, 9] else 3.0)))
 			sprite.scale.x *= 1.0 - 0.35 * flap
 	held.queue_redraw()
+
+# On the ground the wings beat gently. In the air they pass through "rising"
+# and then stay spread open until you land
+const IDLE_FLAP = [0, 1, 2]
+const IDLE_SPEED = 3.0                  # drawings per second
+const RISING = 3
+const SPREAD = 4
+const RISE_TIME = 0.08                  # seconds before they snap open
+
+func wing_frame(body_frame, delta):
+	var in_air = body_frame in [6, 9]
+	var jumped = false
+	if player != null:     # your own character: stays open even while punching mid-air
+		in_air = player.fly or player.noclip or not (player.is_on_floor() or player.in_water)
+		# a double jump opens them again
+		jumped = in_air and player.velocity.y < last_speed - 150.0
+		last_speed = player.velocity.y
+	var state = "air" if in_air else "idle"
+	if state != wing_state or jumped:
+		wing_state = state
+		wing_time = 0.0
+	wing_time += delta
+	if in_air:
+		return RISING if wing_time < RISE_TIME else SPREAD
+	return IDLE_FLAP[int(wing_time * IDLE_SPEED) % IDLE_FLAP.size()]
 
 # Stand-in rod, coloured per rod, until each has its own picture
 func draw_held():

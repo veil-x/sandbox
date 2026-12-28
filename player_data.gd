@@ -39,6 +39,10 @@ func open(account):
 	Save.skills = whole(saved.get("skills", {}))
 	Save.hotbar = saved.get("hotbar", [])
 	Save.locked = saved.get("locked", [])
+	if Net.social.rank_of(account) < Net.social.DEVELOPER:
+		for slot in Save.equipped.keys():
+			if Items.DEV_ONLY.has(Save.equipped[slot]):
+				Save.equipped.erase(slot)
 	looks[account] = Save.equipped.duplicate()
 	loaded = "" if fresh else JSON.stringify(record())
 	if fresh:
@@ -89,7 +93,7 @@ func prepare_action(id, data):
 			return false
 	elif kind == "drop":
 		var amount = int(data.get("amount", 0))
-		if amount <= 0 or not Save.remove_item(item, amount):
+		if amount <= 0 or Items.DEV_ONLY.has(item) or not Save.remove_item(item, amount):
 			sync(id, true)
 			return false
 		for slot in Save.equipped.keys():
@@ -144,7 +148,8 @@ func ask(kind: String, info: Dictionary):
 			var item = str(info.get("id", ""))
 			if item == "":
 				Save.equipped.erase(slot)
-			elif Items.WEARABLE.get(item, "") == slot and Save.inventory.get(item, 0) > 0:
+			elif Items.WEARABLE.get(item, "") == slot and Save.inventory.get(item, 0) > 0 \
+					and (not Items.DEV_ONLY.has(item) or Net.social.rank_of(account_of(id)) >= Net.social.DEVELOPER):
 				Save.equipped[slot] = item
 		"skill":
 			var skill = str(info.get("id", ""))
