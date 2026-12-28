@@ -12,6 +12,7 @@ const TEST_FISHING = true      # TEMPORARY: keep the same as world.gd
 const FIELDS = ["gems", "inventory", "equipped", "xp", "skills", "hotbar", "locked"]
 
 # server
+var looks = {}       # account -> what they wear, sent to other players
 var known = {}       # peer id -> account
 var fisher           # fishing.gd, used only for its math
 var last_bite = {}   # peer id -> time
@@ -38,6 +39,7 @@ func open(account):
 	Save.skills = whole(saved.get("skills", {}))
 	Save.hotbar = saved.get("hotbar", [])
 	Save.locked = saved.get("locked", [])
+	looks[account] = Save.equipped.duplicate()
 	loaded = "" if fresh else JSON.stringify(record())
 	if fresh:
 		if Net.config.test_kit:     # TEMPORARY test items for new accounts
@@ -59,6 +61,7 @@ func record():
 	return out
 
 func close(account):
+	looks[account] = Save.equipped.duplicate()
 	var now = JSON.stringify(record())
 	if now != loaded:      # write only real changes
 		Net.db.store_value("player:" + account, record())

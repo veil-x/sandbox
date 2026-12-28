@@ -99,7 +99,7 @@ A 2D sandbox MMO with a loop inspired by Pixel Worlds, Growtopia, Gridmere and S
 
 ## Clothing and equipment
 - Equipped items are drawn on the character (`wear.gd`); art goes in `sprites/wear/`.
-- Slots (1 item each): Head Accessory, Mask, Body, Pants/Shorts, Shoes, Hand, Necklace, Back, Pet.
+- Slots (1 item each): Hair, Head Accessory, Mask, Body, Jacket, Pants/Shorts, Shoes, Hand, Necklace, Back, Pet.
 - Equip from the inventory. A new item in the same slot replaces the old one, which returns to the inventory. Tap an equipped item to remove it.
 - No MMORPG-style equipment screen: equipped items are only marked in the inventory.
 - Fishing rods use the Hand slot.
@@ -440,6 +440,8 @@ Notifications.
 - Items without a PNG in `sprites/` use drawn stand-in art.
 
 ## Changelog
+**2026-12-28**
+- New 12-frame character (`sprites/char/`) with layered equipment: added Hair and Jacket slots and temporary test wearables. Hammer-swing and fall poses. Other players see your outfit. Protocol 11.
 **2026-12-27**
 - Gems can't be traded. New window style. Chat and friends buttons removed from the main screen. Movable chat drawer with its own input and a broadcast button.
 - Account ban notice is chat only, without reason or length. World ban: owner only, 1 hour (staff unrestricted).

@@ -86,9 +86,12 @@ const SIZES = {
 
 # Things you wear: item -> slot
 const WEARABLE = {"bamboo_rod": "hand", "fiberglass_rod": "hand", "carbon_rod": "hand",
-	"titanium_rod": "hand", "mythril_rod": "hand", "starforged_rod": "hand", "test_wings": "back"}
-# Slots: head, mask, body, pants, shoes, hand, necklace, back, pet
-const WINGS = ["test_wings"]   # back items that give a double jump
+	"titanium_rod": "hand", "mythril_rod": "hand", "starforged_rod": "hand", "test_wings": "back",
+	"brown_hair": "hair", "gold_hair": "hair", "straw_hat": "head", "red_cap": "head", "eye_mask": "mask",
+	"white_shirt": "body", "teal_shirt": "body", "blue_jacket": "jacket", "black_pants": "pants", "red_shoes": "shoes",
+	"gold_necklace": "necklace", "angel_wings": "back", "cat_pet": "pet"}
+# Slots: hair, head, mask, body, jacket, pants, shoes, hand, necklace, back, pet
+const WINGS = ["test_wings", "angel_wings"]   # back items that give a double jump
 
 const NAMES = {"punch": "Fist", "wrench": "Wrench", "door_mover": "Door Mover",
 	"basic_box": "Basic Tackle Box", "pro_box": "Professional Tackle Box",
@@ -116,8 +119,37 @@ static func is_fish(id):
 			return true
 	return false
 
+# TEMPORARY wearables: item -> color of the stand-in art
+const LOOKS = {"brown_hair": "7a4a22", "gold_hair": "f2c94c", "straw_hat": "d9b45a", "red_cap": "d8433f",
+	"eye_mask": "3b2f5c", "white_shirt": "eeeeee", "teal_shirt": "26aaa5", "blue_jacket": "2f6fd0", "black_pants": "3a3a46",
+	"red_shoes": "c93a3a", "gold_necklace": "ffd23f", "angel_wings": "f4f8ff", "cat_pet": "f09a45"}
+# Icon shapes per slot, as [x, y, width, height]
+const SHAPES = {
+	"hair": [[8, 7, 16, 7], [6, 11, 6, 15], [20, 11, 5, 9]],
+	"head": [[9, 16, 14, 10], [4, 25, 24, 4]],
+	"mask": [[5, 12, 22, 8]],
+	"body": [[9, 8, 14, 20], [4, 8, 5, 9], [23, 8, 5, 9]],
+	"jacket": [[7, 8, 7, 20], [18, 8, 7, 20], [3, 8, 4, 16], [25, 8, 4, 16]],
+	"pants": [[9, 6, 14, 7], [9, 13, 6, 15], [17, 13, 6, 15]],
+	"shoes": [[3, 18, 11, 8], [18, 18, 11, 8]],
+	"necklace": [[9, 8, 2, 10], [21, 8, 2, 10], [11, 17, 10, 2], [14, 19, 4, 6]],
+	"back": [[2, 6, 4, 18], [6, 8, 4, 17], [10, 11, 4, 13], [26, 6, 4, 18], [22, 8, 4, 17], [18, 11, 4, 13]],
+	"pet": [[6, 13, 20, 15], [7, 7, 6, 6], [19, 7, 6, 6]],
+}
+
+static func wear_icon(id):
+	var image = Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
+	for r in SHAPES[WEARABLE[id]]:
+		image.fill_rect(Rect2i(r[0], r[1], r[2], r[3]), Color(LOOKS[id]))
+	if WEARABLE[id] in ["mask", "pet"]:     # eyes
+		for x in [10, 19]:
+			image.fill_rect(Rect2i(x, 15 if WEARABLE[id] == "mask" else 17, 3, 3), Color("101018"))
+	return ImageTexture.create_from_image(image)
+
 # Simple drawn pictures, used until you add a PNG with the same name
 static func stand_in(id):
+	if LOOKS.has(id):
+		return wear_icon(id)
 	var image = Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
 	var colors = {"normal": Color("3f8fd8"), "swamp": Color("5f7a35"), "frost": Color("9fe3f5"),
 		"lava": Color("e8622c"), "abyss": Color("352a6b"), "sky": Color("cfe4ff")}

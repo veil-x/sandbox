@@ -10,7 +10,15 @@ const GRAVITY = 900.0
 const IDLE = [0, 1]
 const WALK = [2, 3, 4, 5]
 const JUMP = [6]
-const PUNCH = [7, 8]
+const PUNCH = [7, 8]          # swing raised, swing struck
+const FALL = [9]
+const FISH_WAIT = 10
+const FISH_PULL = 11
+
+# 12 frames of 96x96, feet line at y = 92
+const BODY_SHEET = "res://sprites/char/base_body.png"
+const BODY_FRAMES = 12
+const FEET_FROM_CENTER = 44.0
 
 const Blocks = preload("res://block_db.gd")
 const Items = preload("res://items.gd")
@@ -68,8 +76,8 @@ func water_at_point(point):
 	return Blocks.kind(world.block_at(world.decoration, world.ground.local_to_map(point))) == "liquid"
 
 func _ready():
-	$Sprite2D.texture = load("res://sprites/character_sheet.png")
-	$Sprite2D.hframes = 9
+	$Sprite2D.texture = load(BODY_SHEET)
+	$Sprite2D.hframes = BODY_FRAMES
 	fit_sprite()
 	make_overhead_ui()
 	var wear = Wear.new()
@@ -77,7 +85,7 @@ func _ready():
 	$Sprite2D.add_child(wear)
 
 # The art is twice the size it shows in the world (sharp at 2x zoom).
-# Puts the bottom of the picture on the bottom of your collision box.
+# Puts the feet line of the picture on the bottom of your collision box.
 const ART_SCALE = 0.5
 
 func fit_sprite():
@@ -85,7 +93,7 @@ func fit_sprite():
 	$Sprite2D.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	$Sprite2D.offset = Vector2.ZERO
 	$Sprite2D.centered = true
-	$Sprite2D.position = Vector2(0, feet_y() - $Sprite2D.texture.get_height() * ART_SCALE / 2.0)
+	$Sprite2D.position = Vector2(0, feet_y() - FEET_FROM_CENTER * ART_SCALE)
 
 func _physics_process(delta):
 	if is_dead:
@@ -166,59 +174,46 @@ func animate(delta):
 		return
 	if Input.is_action_pressed("punch") or world.click_punching:
 		play(PUNCH, 8.0)
-	elif fly or noclip or (not is_on_floor() and not in_water):
+	elif fly or noclip:
 		play(JUMP, 1.0)
+	elif not is_on_floor() and not in_water:
+		play(FALL if velocity.y > 0.0 else JUMP, 1.0)
 	elif velocity.x != 0:
 		play(WALK, 9.0)
 	else:
 		play(IDLE, 2.0)
 
 # ---------- FISHING ANIMATION ----------
-# sprites/fishing_sheet.png: 6 equal frames in one row
-# 0 wind-up, 1 cast, 2-3 waiting, 4-5 pulling. Without the file nothing changes.
-const FISHING_SHEET = "res://sprites/fishing_sheet.png"
+# Wind-up and cast reuse the two swing frames. The rod is drawn by wear.gd
 var fishing_time = 0.0
 var showing_fishing = false
 
 func animate_fishing(delta):
 	var state = get_parent().fishing.state
-	var active = state in ["wait", "game", "result"] and ResourceLoader.exists(FISHING_SHEET)
+	var active = state in ["wait", "game", "result"]
 	if active != showing_fishing:
 		showing_fishing = active
 		fishing_time = 0.0
-		use_sheet(active)
 	if not active:
 		return false
 	fishing_time += delta
-	if state == "wait":
-		if fishing_time < 0.4:
-			$Sprite2D.frame = 0 if fishing_time < 0.2 else 1
-		else:
-			$Sprite2D.frame = 2 + int(fishing_time * 2.0) % 2
+	if state != "wait":
+		$Sprite2D.frame = FISH_PULL
+	elif fishing_time < 0.2:
+		$Sprite2D.frame = PUNCH[0]
+	elif fishing_time < 0.4:
+		$Sprite2D.frame = PUNCH[1]
 	else:
-		$Sprite2D.frame = 4 + int(fishing_time * 8.0) % 2
+		$Sprite2D.frame = FISH_WAIT
 	return true
-
-# Rod tip in each fishing frame, in picture pixels from the bottom middle
-const ROD_TIPS = [Vector2(-42, -65), Vector2(48, -46), Vector2(42, -53),
-	Vector2(42, -52), Vector2(32, -72), Vector2(32, -76)]
-
-# Swaps between the normal and fishing pictures, keeping your feet in place
-func use_sheet(fishing):
-	$Sprite2D.frame = 0
-	$Sprite2D.texture = load(FISHING_SHEET if fishing else "res://sprites/character_sheet.png")
-	$Sprite2D.hframes = 6 if fishing else 9
-	$Sprite2D.position.y = feet_y() - $Sprite2D.texture.get_height() * ART_SCALE / 2.0
 
 func feet_y():
 	return body_rect().end.y - position.y
 
 # Where the fishing line starts
 func rod_tip(side):
-	if not showing_fishing:
-		return position + Vector2(18 * side, -14)
-	var tip = ROD_TIPS[$Sprite2D.frame] * ART_SCALE
-	return position + Vector2(tip.x * side, feet_y() + tip.y)
+	var tip = Wear.tip_point($Sprite2D.frame)
+	return position + Vector2(tip.x * side * ART_SCALE, $Sprite2D.position.y + tip.y * ART_SCALE)
 
 # speed = pictures per second
 func play(frames, speed):

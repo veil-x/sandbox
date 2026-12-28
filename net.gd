@@ -7,16 +7,17 @@ const Database = preload("res://db.gd")
 const Titles = preload("res://titles.gd")
 const Skills = preload("res://skills.gd")
 const WorldGen = preload("res://world_gen.gd")
+const Wear = preload("res://wear.gd")
 
 const PORT = 8910
 const LOGIN_SECONDS = 10.0      # connections that never sign in are dropped
 const BACKUP_SECONDS = 3600.0
 const WORLD_BYTES = 4000000    # largest world a client will unpack
-const PROTOCOL = 10             # raise when the messages below change
+const PROTOCOL = 11             # raise when the messages below change
 const SEND_EVERY = 1.0 / 15.0
 const MENU_SCENE = "res://main_menu.tscn"
 const WORLD_SCENE = "res://main.tscn"
-const SHEET = "res://sprites/character_sheet.png"
+const SHEET = "res://sprites/char/base_body.png"
 
 var actions                    # online.gd
 var chat                       # chat.gd
@@ -323,8 +324,9 @@ func store(id, state):
 	players[id] = {"id": id, "name": social.shown_name(id), "title": social.shown_rank(id),
 		"level": social.disguise_of(id).get("level", clampi(int(state.get("level", 1)), 1, Skills.MAX_LEVEL.character)),
 		"world": sessions[id].world if inside else "", "at": at,
-		"frame": clampi(int(state.get("frame", 0)), 0, 8),
-		"flip": bool(state.get("flip", false)), "shown": bool(state.get("shown", true))}
+		"frame": clampi(int(state.get("frame", 0)), 0, 11),
+		"flip": bool(state.get("flip", false)), "shown": bool(state.get("shown", true)),
+		"wear": bags.looks.get(sessions[id].name.to_lower(), {}) if social.disguise_of(id).is_empty() else {}}
 
 func others_in(world_name, except_id):
 	return players.values().filter(func(p):
@@ -344,7 +346,7 @@ func my_state():
 	var sprite = player.get_node("Sprite2D")
 	return {"inside": true, "at": player.position,
 		"level": Skills.level_info("character").level,
-		"frame": 0 if player.showing_fishing else sprite.frame,
+		"frame": sprite.frame,
 		"flip": sprite.flip_h, "shown": player.visible}
 
 func _process(delta):
@@ -391,6 +393,7 @@ func show_players(list):
 			avatar.get_node("body").frame = info.frame
 			avatar.get_node("body").flip_h = info.flip
 			avatar.get_node("tag").setup(info.name, info.title)
+			avatar.get_node("body/wear").outfit = info.get("wear", {})
 	for id in avatars.keys():
 		if not seen.has(id):
 			if is_instance_valid(avatars[id]):
@@ -403,11 +406,15 @@ func make_avatar(at):
 	var body = Sprite2D.new()
 	body.name = "body"
 	body.texture = load(SHEET)
-	body.hframes = 9
+	body.hframes = 12
 	body.scale = Vector2(0.5, 0.5)
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	body.position.y = 16.0 - body.texture.get_height() * 0.25     # feet on the floor
+	body.position.y = -6.0     # feet on the floor
 	avatar.add_child(body)
+	var wear = Wear.new()
+	wear.name = "wear"
+	wear.outfit = {}
+	body.add_child(wear)
 	var tag = Titles.new()
 	tag.name = "tag"
 	tag.scale = Vector2(0.5, 0.5)

@@ -24,7 +24,7 @@ const MERGE = {
 	"bedrock": "bedrock",
 }
 const TEST_STACK = 200  # TEMPORARY free blocks, seeds and baits
-const TEST_KIT = 4      # given once per save; raise it to hand out test items again
+const TEST_KIT = 5      # given once per save; raise it to hand out test items again
 const TEST_ALL_BLOCKS = false   # TEMPORARY: true also gives every block and seed (raise TEST_KIT too)
 const TEST_FISHING = true   # TEMPORARY: all waters unlocked, water can be punched away
 const SIDES = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
@@ -719,7 +719,7 @@ func give_test_items():
 		var missing = TEST_STACK - Save.inventory.get(id, 0)
 		if missing > 0:
 			Save.add_item(id, missing)
-	for id in Items.RODS.keys() + ["door_mover", "basic_box", "pro_box", "test_wings",
+	for id in Items.RODS.keys() + Items.LOOKS.keys() + ["door_mover", "basic_box", "pro_box", "test_wings",
 			"weather_sunset", "weather_night"]:
 		if Save.inventory.get(id, 0) == 0:
 			Save.add_item(id)
